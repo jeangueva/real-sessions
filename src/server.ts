@@ -226,6 +226,7 @@ import {
   type LtiStore,
 } from "./lti.js";
 import { createB2bLeadStore, readLead, type B2bLeadStore } from "./b2b.js";
+import { createConversationResultStore, type ConversationResultStore } from "./training/results.js";
 import {
   createUsageStore,
   featureFor,
@@ -659,6 +660,7 @@ const CALL_ROOMS = new CallRooms();
  * they are most of the API.
  */
 let PROVIDER: ModelProvider | undefined;
+let CONVERSATION_RESULTS: ConversationResultStore = createConversationResultStore(null);
 let VERIFY_GOOGLE: typeof verifyGoogleIdToken = verifyGoogleIdToken;
 let VERIFY_GOOGLE_ACCESS: typeof verifyGoogleAccessToken = verifyGoogleAccessToken;
 
@@ -688,6 +690,8 @@ export interface ServerDependencies {
   provider?: ModelProvider;
   /** Where the cost of each AI call is written; in memory when absent. */
   usage?: UsageStore;
+  /** Each finished conversation's result, for progress over time. */
+  conversationResults?: ConversationResultStore;
   /**
    * How a Google token is checked, injected like every other collaborator.
    *
@@ -732,6 +736,7 @@ export function configure(deps: ServerDependencies): void {
   // Metered so an injected provider (the tests') is in the cost report too.
   PROVIDER = deps.provider ? meterProvider(deps.provider) : undefined;
   setUsageStore(deps.usage ?? new MemoryUsageStore());
+  CONVERSATION_RESULTS = deps.conversationResults ?? createConversationResultStore(null);
   VERIFY_GOOGLE = deps.verifyGoogle ?? verifyGoogleIdToken;
   VERIFY_GOOGLE_ACCESS = deps.verifyGoogleAccess ?? verifyGoogleAccessToken;
 }
@@ -2784,7 +2789,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (path.startsWith("/api/training/")) {
     return trainingRoute(req, res, path, {
       owner: identity.id, ip: clientIp(req), provider: PROVIDER,
-      json, readJson, limited,
+      json, readJson, limited, results: CONVERSATION_RESULTS,
     });
   }
 
@@ -5190,6 +5195,7 @@ configure({
   lti: createLtiStore(db),
   leads: createB2bLeadStore(db),
   usage: createUsageStore(db),
+  conversationResults: createConversationResultStore(db),
   presence: createPresenceStore(db),
   contributions: createContributionStore(db),
   subscriptions: createSubscriptionStore(db),

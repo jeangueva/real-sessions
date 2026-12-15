@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ConversationProgress } from "./ConversationProgress";
 import { Link, useLocation } from "react-router-dom";
 import {
   Action,
@@ -168,6 +169,7 @@ export function Progress() {
       <>
         <PageHeader title={t("progress.title")} meta={t("progress.nothing")} />
         <PageBody>
+          <ConversationProgress />
           <Journey sessions={[]} />
           <Panel variant="raised" className="mt-4 flex max-w-2xl flex-col gap-5 p-6 sm:p-8">
             {/* The first form, shown rather than described. The copy beside
@@ -220,6 +222,7 @@ export function Progress() {
       />
 
       <PageBody className="flex flex-col gap-5">
+        <ConversationProgress />
         {profile && (
           <FadeRise>
             <Panel variant="raised" className="flex flex-wrap items-center gap-8 p-6 sm:p-8">

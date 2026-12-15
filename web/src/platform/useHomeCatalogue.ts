@@ -43,6 +43,8 @@ export interface HomeCatalogue {
   companies: CatalogueCompany[];
   roles: Role[];
   index: SearchItem[];
+  /** Whether this deployment offers a free model for conversations. */
+  freeTier: boolean;
   kindLabel: (kind: keyof (typeof KIND)["es"]) => string;
 }
 
@@ -51,7 +53,7 @@ export function useHomeCatalogue(): HomeCatalogue {
   const t = useT();
   const tt = useThesisT();
   const lang: Lang = locale === "es" || locale === "pt" || locale === "fr" ? locale : "en";
-  const [raw, setRaw] = useState<{ scenarios: ScenarioItem[]; intuition: IntuitionCaseItem[] } | null>(null);
+  const [raw, setRaw] = useState<{ scenarios: ScenarioItem[]; intuition: IntuitionCaseItem[]; tiers: string[] } | null>(null);
   const [companies, setCompanies] = useState<CatalogueCompany[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -61,10 +63,10 @@ export function useHomeCatalogue(): HomeCatalogue {
     const training = fetch("/api/training/catalogue")
       .then(async (res) => {
         if (!res.ok) throw new Error("catalogue");
-        return (await res.json()) as { scenarios?: ScenarioItem[]; intuition?: IntuitionCaseItem[] };
+        return (await res.json()) as { scenarios?: ScenarioItem[]; intuition?: IntuitionCaseItem[]; tiers?: string[] };
       })
       .then((data) => {
-        if (active) setRaw({ scenarios: data.scenarios ?? [], intuition: data.intuition ?? [] });
+        if (active) setRaw({ scenarios: data.scenarios ?? [], intuition: data.intuition ?? [], tiers: data.tiers ?? ["standard"] });
       })
       .catch(() => undefined);
     const interviews = fetchCatalogue()
@@ -163,6 +165,7 @@ export function useHomeCatalogue(): HomeCatalogue {
       companies,
       roles,
       index,
+      freeTier: (raw?.tiers ?? []).includes("free"),
       kindLabel: (kind) => kinds[kind],
     };
   }, [raw, companies, roles, loaded, lang, t, tt]);

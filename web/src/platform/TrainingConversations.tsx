@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { SCENARIO_ES, SCENARIO_FR, SCENARIO_PT } from "@/lib/training-copy";
-import { Globe2, GraduationCap, MessagesSquare, RotateCcw, Sparkles, Terminal } from "lucide-react";
+import { Globe2, GraduationCap, Lightbulb, MessagesSquare, RotateCcw, Sparkles, Terminal } from "lucide-react";
 import { Action, Badge, CheckItem, Chip, FadeRise, Field, IconTile, InsetPanel, InterviewerPresence, Meter, MonoLabel, Notice, Panel, Waveform, Widget } from "@/design-system";
 import { useLocale } from "@/hooks/useLocale";
 import { PageBody, PageHeader } from "./AppShell";
@@ -36,6 +36,8 @@ interface ConversationState {
 }
 
 interface FeedbackData {
+  /** 0–100; absent from feedback written before scores existed. */
+  score?: number;
   summary: string;
   strengths: string[];
   improvements: string[];
@@ -130,6 +132,12 @@ const COPY = {
     feedbackBtn: "Get coaching feedback",
     feedbackLoading: "Preparing coaching feedback…",
     resetBtn: "Choose another scenario",
+    hintBtn: "Give me a hint",
+    hintLoading: "Thinking…",
+    retryBtn: "Rehearse again",
+    scoreLabel: "Score",
+    progressLine: (previous: number, now: number) => `Last time ${previous} → now ${now}`,
+    firstAttempt: "First attempt at this scenario. Repeat it to see your progress.",
     feedbackEyebrow: "Coaching observation",
     feedbackTitle: "What worked and what to try next",
     strengths: "What worked well",
@@ -174,6 +182,12 @@ const COPY = {
     feedbackBtn: "Pedir feedback de la práctica",
     feedbackLoading: "Preparando observaciones…",
     resetBtn: "Cambiar de escenario",
+    hintBtn: "Dame una pista",
+    hintLoading: "Pensando…",
+    retryBtn: "Repetir",
+    scoreLabel: "Nota",
+    progressLine: (previous: number, now: number) => `La vez anterior ${previous} → ahora ${now}`,
+    firstAttempt: "Primer intento en este escenario. Repítelo para ver tu progreso.",
     feedbackEyebrow: "Observaciones de práctica",
     feedbackTitle: "Qué funcionó y qué ajustar en el siguiente intento",
     strengths: "Puntos sólidos",
@@ -218,6 +232,12 @@ const COPY = {
     feedbackBtn: "Solicitar feedback da prática",
     feedbackLoading: "Preparando observações…",
     resetBtn: "Escolher outro cenário",
+    hintBtn: "Me dê uma dica",
+    hintLoading: "Pensando…",
+    retryBtn: "Repetir",
+    scoreLabel: "Nota",
+    progressLine: (previous: number, now: number) => `Da última vez ${previous} → agora ${now}`,
+    firstAttempt: "Primeira tentativa neste cenário. Repita para ver seu progresso.",
     feedbackEyebrow: "Observações da prática",
     feedbackTitle: "O que funcionou e o que ajustar na próxima tentativa",
     strengths: "Pontos fortes",
@@ -262,6 +282,12 @@ const COPY = {
     feedbackBtn: "Obtenir le retour de coaching",
     feedbackLoading: "Préparation des observations…",
     resetBtn: "Choisir un autre scénario",
+    hintBtn: "Donne-moi un indice",
+    hintLoading: "Réflexion…",
+    retryBtn: "Recommencer",
+    scoreLabel: "Note",
+    progressLine: (previous: number, now: number) => `La dernière fois ${previous} → maintenant ${now}`,
+    firstAttempt: "Premier essai sur ce scénario. Recommencez pour voir vos progrès.",
     feedbackEyebrow: "Observations de coaching",
     feedbackTitle: "Ce qui a fonctionné et quoi ajuster au prochain essai",
     strengths: "Points forts",
@@ -301,13 +327,24 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
   const [track, setTrack] = useState<TrackFilter>("all");
   const [selectedId, setSelectedId] = useState<string>("");
   const [culture, setCulture] = useState<CultureItem["id"]>(domain === "professional" ? "latam" : "neutral");
-  const [language, setLanguage] = useState<"es" | "en" | "fr" | "pt">(
-    locale === "es" ? "es" : locale === "pt" ? "pt" : locale === "fr" ? "fr" : "en",
+  // Chosen on the home card's "Adjust", when the learner opened it.
+  const [arrivedSettings] = useState(
+    () => (location.state as { language?: string; difficulty?: string; tier?: string } | null) ?? {},
   );
+  const [language, setLanguage] = useState<"es" | "en" | "fr" | "pt">(() => {
+    const asked = arrivedSettings.language;
+    if (asked === "es" || asked === "en" || asked === "fr" || asked === "pt") return asked;
+    return locale === "es" ? "es" : locale === "pt" ? "pt" : locale === "fr" ? "fr" : "en";
+  });
+  const difficulty = arrivedSettings.difficulty === "easy" || arrivedSettings.difficulty === "hard" ? arrivedSettings.difficulty : "normal";
+  const tier = arrivedSettings.tier === "free" ? "free" : "standard";
+  const [hint, setHint] = useState<string | null>(null);
+  /** This scenario's scores, oldest first, as returned with the feedback. */
+  const [history, setHistory] = useState<{ score: number | null }[]>([]);
 
   const [session, setSession] = useState<ConversationState | null>(null);
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState<"start" | "answer" | "feedback" | null>(null);
+  const [busy, setBusy] = useState<"start" | "answer" | "feedback" | "hint" | null>(null);
   const [feedback, setFeedback] = useState<FeedbackData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -390,6 +427,8 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
             : { scenarioId: activeScenario.id }),
           culture,
           language,
+          difficulty,
+          tier,
         }),
       });
       const body = (await res.json()) as ConversationState & { error?: string };
@@ -420,6 +459,7 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
       if (!res.ok) throw new Error(body.error || "Could not send response.");
       setSession(body);
       setDraft("");
+      setHint(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not send response.");
     } finally {
@@ -437,14 +477,43 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: session.token }),
       });
-      const body = (await res.json()) as { feedback?: FeedbackData; error?: string };
+      const body = (await res.json()) as { feedback?: FeedbackData; history?: { score: number | null }[]; error?: string };
       if (!res.ok || !body.feedback) throw new Error(body.error || "Could not prepare feedback.");
       setFeedback(body.feedback);
+      setHistory(body.history ?? []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not prepare feedback.");
     } finally {
       setBusy(null);
     }
+  }
+
+  async function handleHint() {
+    if (!session) return;
+    setBusy("hint");
+    setError(null);
+    try {
+      const res = await fetch("/api/training/conversations/hint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: session.token }),
+      });
+      const body = (await res.json()) as { hint?: string; error?: string };
+      if (!res.ok || !body.hint) throw new Error(body.error || "Could not prepare a hint.");
+      setHint(body.hint);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not prepare a hint.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** The same scenario again, from the start, with the same settings. */
+  async function handleRetry() {
+    setFeedback(null);
+    setHint(null);
+    setSession(null);
+    await handleStart();
   }
 
   useEffect(() => {
@@ -773,15 +842,29 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
                   />
                 </Field>
 
+                {hint && (
+                  <p role="status" className="mt-3 flex items-start gap-2 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm text-cream-bright">
+                    <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden />
+                    {hint}
+                  </p>
+                )}
+
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <Action
-                    type="button"
-                    withArrow
-                    disabled={!draft.trim() || busy !== null}
-                    onClick={handleSend}
-                  >
-                    {busy === "answer" ? copy.sendingBtn : copy.sendBtn}
-                  </Action>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Action
+                      type="button"
+                      withArrow
+                      disabled={!draft.trim() || busy !== null}
+                      onClick={handleSend}
+                    >
+                      {busy === "answer" ? copy.sendingBtn : copy.sendBtn}
+                    </Action>
+                    {/* On demand only: a coach that talks unasked is noise. */}
+                    <Action type="button" tone="ghost" disabled={busy !== null} onClick={handleHint}>
+                      <Lightbulb className="h-4 w-4" aria-hidden />
+                      {busy === "hint" ? copy.hintLoading : copy.hintBtn}
+                    </Action>
+                  </div>
                   {session.answers >= 1 && (
                     <Action
                       type="button"
@@ -814,10 +897,21 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
                 label="COACHING REPORT"
                 className="p-6 sm:p-7"
               >
-                <MonoLabel>{copy.feedbackEyebrow}</MonoLabel>
-                <h3 className="mt-2 text-xl font-medium tracking-[-0.02em] text-cream-bright">
-                  {copy.feedbackTitle}
-                </h3>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <MonoLabel>{copy.feedbackEyebrow}</MonoLabel>
+                    <h3 className="mt-2 text-xl font-medium tracking-[-0.02em] text-cream-bright">
+                      {copy.feedbackTitle}
+                    </h3>
+                  </div>
+                  {typeof feedback.score === "number" && (
+                    <div className="text-right">
+                      <p className="text-xs text-cream-dim">{copy.scoreLabel}</p>
+                      <p className="text-3xl font-semibold tabular-nums text-cream-bright">{feedback.score}</p>
+                    </div>
+                  )}
+                </div>
+                <ProgressLine history={history} copy={copy} />
                 <p className="mt-2 text-sm leading-relaxed text-cream-dim">{feedback.summary}</p>
 
                 <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -850,11 +944,43 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
                   <strong className="text-cream-bright">{copy.nextPractice}:</strong>{" "}
                   {feedback.nextPractice}
                 </p>
+
+                <div className="mt-5">
+                  <Action type="button" withArrow disabled={busy !== null} onClick={handleRetry}>
+                    <RotateCcw className="h-4 w-4" aria-hidden />
+                    {copy.retryBtn}
+                  </Action>
+                </div>
               </Widget>
             )}
           </div>
         )}
       </PageBody>
     </main>
+  );
+}
+
+/**
+ * One line of progress, not a chart: the last score against this one. Enough
+ * to see whether the second attempt went better, and nothing to read beyond it.
+ */
+function ProgressLine({
+  history,
+  copy,
+}: {
+  history: { score: number | null }[];
+  copy: { progressLine: (previous: number, now: number) => string; firstAttempt: string };
+}) {
+  const scored = history.map((point) => point.score).filter((score): score is number => typeof score === "number");
+  if (scored.length === 0) return null;
+  if (scored.length === 1) return <p className="mt-2 text-xs text-cream-dim">{copy.firstAttempt}</p>;
+  const previous = scored[scored.length - 2]!;
+  const now = scored[scored.length - 1]!;
+  const better = now > previous;
+  return (
+    <p className={`mt-2 text-sm font-medium ${better ? "text-grow-text" : "text-cream-dim"}`}>
+      {better ? "↑ " : ""}
+      {copy.progressLine(previous, now)}
+    </p>
   );
 }

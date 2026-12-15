@@ -28,6 +28,20 @@ export interface ConversationScenario {
   goal: string;
 }
 
+/**
+ * What "Adjust" can change, all optional: the screen's own defaults stand for
+ * anything left alone, so the one-click path never has to pass any of it.
+ */
+export interface LaunchSettings {
+  language?: Language;
+  difficulty?: "easy" | "normal" | "hard";
+  /** The model tier for a conversation; "free" only when the server offers it. */
+  tier?: "standard" | "free";
+}
+
+/** A thesis jury's own words for the same three levels. */
+const DEFENSE_DIFFICULTY = { easy: "calentamiento", normal: "estandar", hard: "exigente" } as const;
+
 export type Launch =
   | { kind: "defense" }
   | { kind: "interview"; role: string; company: string; jobPosting: string; language: Language }
@@ -52,11 +66,25 @@ export function launchOf(plan: Plan): Launch {
 const BCP47: Record<Language, string> = { es: "es-PE", en: "en-US", pt: "pt-BR", fr: "fr-FR" };
 
 /** Where a launch goes and what it carries, separate from the side effects. */
-export function launchTarget(launch: Launch): { to: string; state?: Record<string, unknown> } {
+export function launchTarget(launch: Launch, settings: LaunchSettings = {}): { to: string; state?: Record<string, unknown> } {
+  // Only what was chosen travels; an absent key keeps the screen's default.
+  const chosen = {
+    ...(settings.language ? { language: settings.language } : {}),
+    ...(settings.difficulty ? { difficulty: settings.difficulty } : {}),
+    ...(settings.tier ? { tier: settings.tier } : {}),
+  };
   switch (launch.kind) {
     case "defense":
-      return { to: thesisPath("ensayar"), state: { autostart: true } };
-    case "interview":
+      return {
+        to: thesisPath("ensayar"),
+        state: {
+          autostart: true,
+          ...(settings.language ? { language: settings.language } : {}),
+          ...(settings.difficulty ? { difficulty: DEFENSE_DIFFICULTY[settings.difficulty] } : {}),
+        },
+      };
+    case "interview": {
+      const language = settings.language ?? launch.language;
       return {
         to: "/app/session",
         state: {
@@ -64,24 +92,27 @@ export function launchTarget(launch: Launch): { to: string; state?: Record<strin
           role: launch.role,
           stage: "Behavioral",
           stages: [],
-          language: launch.language,
-          bcp47: BCP47[launch.language],
+          language,
+          bcp47: BCP47[language],
           mode: "practice",
           jobPosting: launch.jobPosting,
+          // The interview's own hard mode: it interrupts and pushes back.
+          ...(settings.difficulty === "hard" ? { pressure: true } : {}),
         },
       };
+    }
     case "conversation":
-      return { to: `/app/training/${launch.scenario.domain}`, state: { custom: launch.scenario, autostart: true } };
+      return { to: `/app/training/${launch.scenario.domain}`, state: { custom: launch.scenario, autostart: true, ...chosen } };
     case "catalogue":
-      return { to: `/app/training/${launch.domain}?id=${encodeURIComponent(launch.id)}`, state: { autostart: true } };
+      return { to: `/app/training/${launch.domain}?id=${encodeURIComponent(launch.id)}`, state: { autostart: true, ...chosen } };
     case "case":
       return { to: `/app/intuition?id=${encodeURIComponent(launch.id)}` };
   }
 }
 
-export function launch(navigate: NavigateFunction, target: Launch): void {
+export function launch(navigate: NavigateFunction, target: Launch, settings: LaunchSettings = {}): void {
   resumeAudio();
   primeVoiceUnlock();
-  const { to, state } = launchTarget(target);
+  const { to, state } = launchTarget(target, settings);
   navigate(to, state ? { state } : undefined);
 }

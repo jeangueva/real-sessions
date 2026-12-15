@@ -626,3 +626,18 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 );
 CREATE INDEX IF NOT EXISTS ai_usage_at_idx ON ai_usage (at);
 CREATE INDEX IF NOT EXISTS ai_usage_session_idx ON ai_usage (session_id) WHERE session_id IS NOT NULL;
+
+-- Each finished conversation's coaching result (see src/training/results.ts),
+-- so a learner sees whether they improve at one scenario over time. Only the
+-- feedback is kept, never the transcript.
+CREATE TABLE IF NOT EXISTS conversation_results (
+  id           BIGSERIAL PRIMARY KEY,
+  owner_id     TEXT NOT NULL,
+  scenario_key TEXT NOT NULL,
+  title        TEXT NOT NULL,
+  domain       TEXT NOT NULL,
+  score        INTEGER,
+  feedback     JSONB NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS conversation_results_owner_idx ON conversation_results (owner_id, scenario_key, created_at);
