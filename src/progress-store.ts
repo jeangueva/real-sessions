@@ -732,6 +732,10 @@ class PostgresProgressStore implements ProgressStore {
       // for nothing. Applications hold a pasted posting, so they are squarely
       // within what someone deleting their account is asking to be rid of.
       await client.query(`DELETE FROM applications WHERE owner_id = $1`, [ownerId]);
+      // What the coach said about each conversation, and what each AI call
+      // cost: both are keyed to the account and go with it.
+      await client.query(`DELETE FROM conversation_results WHERE owner_id = $1`, [ownerId]);
+      await client.query(`DELETE FROM ai_usage WHERE owner_id = $1`, [ownerId]);
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUp, ChevronLeft, ChevronRight, FileText, Paperclip, Pencil, Play, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, ChevronRight, FileText, Paperclip, Pencil, Play, SlidersHorizontal, X } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
 import { ApiError, fetchThesis, uploadThesis } from "@/lib/api";
-import { launch, launchOf, type Launch, type Plan } from "@/lib/launch";
+import { launch, launchOf, type Language, type Launch, type LaunchSettings, type Plan } from "@/lib/launch";
 import type { Space } from "@/lib/spaces";
-import { useHomeCatalogue } from "./useHomeCatalogue";
+import { useHomeCatalogue, type HomeCatalogue } from "./useHomeCatalogue";
 
 /**
  * Mockio's one entry point.
@@ -41,6 +41,12 @@ const COPY = {
     failed: "No se pudo preparar el ensayo. Intenta de nuevo.",
     wrongFile: "Por ahora Mockio lee tesis en PDF.",
     jury: ["Presidente", "Metodólogo", "Especialista"],
+    adjust: "Ajustar",
+    language: "Idioma",
+    difficulty: "Dificultad",
+    levels: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
+    model: "Modelo",
+    tiers: { standard: "Estándar", free: "Gratis (más lento)" },
     cards: {
       defense: ["Ensayo de sustentación", "Tu jurado de tres, con tu tesis"],
       pm: ["Entrevista de Product Manager", "Discovery, prioridades y métricas"],
@@ -72,6 +78,12 @@ const COPY = {
     failed: "The rehearsal could not be prepared. Please try again.",
     wrongFile: "For now Mockio reads theses as PDF.",
     jury: ["Chair", "Methodologist", "Specialist"],
+    adjust: "Adjust",
+    language: "Language",
+    difficulty: "Difficulty",
+    levels: { easy: "Easy", normal: "Normal", hard: "Hard" },
+    model: "Model",
+    tiers: { standard: "Standard", free: "Free (slower)" },
     cards: {
       defense: ["Thesis defence rehearsal", "Your jury of three, with your thesis"],
       pm: ["Product Manager interview", "Discovery, priorities and metrics"],
@@ -103,6 +115,12 @@ const COPY = {
     failed: "Não foi possível preparar o ensaio. Tente de novo.",
     wrongFile: "Por enquanto o Mockio lê trabalhos em PDF.",
     jury: ["Presidente", "Metodólogo", "Especialista"],
+    adjust: "Ajustar",
+    language: "Idioma",
+    difficulty: "Dificuldade",
+    levels: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
+    model: "Modelo",
+    tiers: { standard: "Padrão", free: "Grátis (mais lento)" },
     cards: {
       defense: ["Ensaio de defesa", "Sua banca de três, com seu trabalho"],
       pm: ["Entrevista de Product Manager", "Discovery, prioridades e métricas"],
@@ -134,6 +152,12 @@ const COPY = {
     failed: "La répétition n'a pas pu être préparée. Réessayez.",
     wrongFile: "Pour l'instant Mockio lit les mémoires en PDF.",
     jury: ["Président", "Méthodologue", "Spécialiste"],
+    adjust: "Ajuster",
+    language: "Langue",
+    difficulty: "Difficulté",
+    levels: { easy: "Facile", normal: "Normal", hard: "Difficile" },
+    model: "Modèle",
+    tiers: { standard: "Standard", free: "Gratuit (plus lent)" },
     cards: {
       defense: ["Répétition de soutenance", "Votre jury de trois, avec votre mémoire"],
       pm: ["Entretien de Product Manager", "Discovery, priorités et métriques"],
@@ -163,6 +187,7 @@ export function WorkspaceHome(_props: { space: Space }) {
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status>({ phase: "idle" });
   const [hasThesis, setHasThesis] = useState(false);
+  const catalogue = useHomeCatalogue();
   const fileRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
 
@@ -328,18 +353,19 @@ export function WorkspaceHome(_props: { space: Space }) {
               plan={status.plan}
               copy={copy}
               hasThesis={hasThesis}
+              freeTier={catalogue.freeTier}
               onAttach={() => fileRef.current?.click()}
               onEdit={() => {
                 setStatus({ phase: "idle" });
                 boxRef.current?.focus();
               }}
-              onStart={(target) => launch(navigate, target)}
+              onStart={(target, settings) => launch(navigate, target, settings)}
             />
           )}
         </div>
       </section>
 
-      <PopularRow copy={copy} language={language} onStart={(target) => launch(navigate, target)} />
+      <PopularRow copy={copy} catalogue={catalogue} language={language} onStart={(target) => launch(navigate, target)} />
     </main>
   );
 }
@@ -353,6 +379,7 @@ function PlanCard({
   plan,
   copy,
   hasThesis,
+  freeTier,
   onAttach,
   onEdit,
   onStart,
@@ -360,14 +387,21 @@ function PlanCard({
   plan: Plan;
   copy: Copy;
   hasThesis: boolean;
+  freeTier: boolean;
   onAttach: () => void;
   onEdit: () => void;
-  onStart: (target: Launch) => void;
+  onStart: (target: Launch, settings: LaunchSettings) => void;
 }) {
+  // Folded by default: the defaults are good enough to start with, and the
+  // card's job is the one button.
+  const [adjusting, setAdjusting] = useState(false);
+  const [settings, setSettings] = useState<LaunchSettings>({});
   const avatars = plan.kind === "defense" ? (plan.avatars.length ? plan.avatars : copy.jury) : plan.avatars;
   const blocked = plan.kind === "defense" && !hasThesis;
+  const languageNow: Language = settings.language ?? plan.language ?? "es";
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-surface-card p-5 shadow-lift sm:flex-row sm:items-center sm:p-6">
+    <div className="rounded-3xl bg-surface-card p-5 shadow-lift sm:p-6">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
       <div className="flex shrink-0 -space-x-4">
         {avatars.slice(0, 3).map((name, i) => (
           <img key={name + i} src={AVATARS[i % AVATARS.length]} alt="" title={name} className="h-14 w-14 rounded-full bg-accent-soft object-contain p-1 ring-2 ring-[color:rgb(var(--surface-card))]" />
@@ -383,7 +417,18 @@ function PlanCard({
         )}
         {blocked && <p className="mt-2 text-sm text-cream-dim">{copy.needsThesis}</p>}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      {/* On a phone the one button comes first, full width; the two quiet
+          ones sit under it instead of pushing it off the edge. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={adjusting}
+          onClick={() => setAdjusting((value) => !value)}
+          className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-cream-dim hover:bg-surface-lift hover:text-cream-bright aria-expanded:bg-surface-lift aria-expanded:text-cream-bright"
+        >
+          <SlidersHorizontal className="h-4 w-4" aria-hidden />
+          {copy.adjust}
+        </button>
         <button
           type="button"
           onClick={onEdit}
@@ -394,14 +439,74 @@ function PlanCard({
         </button>
         <button
           type="button"
-          onClick={() => (blocked ? onAttach() : onStart(launchOf(plan)))}
-          className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-6 text-sm font-semibold text-accent-ink transition-[transform,filter] duration-150 ease-press hover:brightness-105 active:scale-[0.97]"
+          onClick={() => (blocked ? onAttach() : onStart(launchOf(plan), settings))}
+          className="focus-ring order-first inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 sm:order-none sm:w-auto text-sm font-semibold text-accent-ink transition-[transform,filter] duration-150 ease-press hover:brightness-105 active:scale-[0.97]"
         >
           {blocked ? <Paperclip className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />}
           {blocked ? copy.attach : copy.start}
         </button>
       </div>
     </div>
+    {adjusting && (
+      <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
+        <Choice
+          label={copy.language}
+          value={languageNow}
+          options={(["es", "en", "pt", "fr"] as const).map((id) => ({ id, label: LANGUAGE_NAME[id] }))}
+          onChange={(id) => setSettings({ ...settings, language: id as Language })}
+        />
+        <Choice
+          label={copy.difficulty}
+          value={settings.difficulty ?? "normal"}
+          options={(["easy", "normal", "hard"] as const).map((id) => ({ id, label: copy.levels[id] }))}
+          onChange={(id) => setSettings({ ...settings, difficulty: id as LaunchSettings["difficulty"] })}
+        />
+        {/* Only where it means something: the free model plays conversations. */}
+        {freeTier && plan.kind === "conversation" && (
+          <Choice
+            label={copy.model}
+            value={settings.tier ?? "standard"}
+            options={(["standard", "free"] as const).map((id) => ({ id, label: copy.tiers[id] }))}
+            onChange={(id) => setSettings({ ...settings, tier: id as LaunchSettings["tier"] })}
+          />
+        )}
+      </div>
+    )}
+    </div>
+  );
+}
+
+const LANGUAGE_NAME: Record<Language, string> = { es: "Español", en: "English", pt: "Português", fr: "Français" };
+
+/** A small segmented choice: a label and a row of pills, one pressed. */
+function Choice({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { id: string; label: string }[];
+  onChange: (id: string) => void;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-xs font-medium text-cream-dim">{label}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={value === option.id}
+            onClick={() => onChange(option.id)}
+            className="focus-ring rounded-full bg-surface-lift px-3 py-1.5 text-xs font-medium text-cream-dim transition-colors hover:text-cream-bright aria-pressed:bg-cream-bright aria-pressed:text-surface-base"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -420,14 +525,15 @@ interface PopularCard {
  */
 function PopularRow({
   copy,
+  catalogue,
   language,
   onStart,
 }: {
   copy: Copy;
+  catalogue: HomeCatalogue;
   language: "es" | "en" | "pt" | "fr";
   onStart: (target: Launch) => void;
 }) {
-  const catalogue = useHomeCatalogue();
   const track = useRef<HTMLUListElement>(null);
   const scenario = (id: string) => catalogue.scenarios.find((item) => item.id === id);
   const caseItem = catalogue.cases.find((item) => item.id === "case-d");

@@ -85,7 +85,7 @@ export function isDraft(): boolean {
 }
 
 /** Last substantive change. Update it when the text changes, not on deploy. */
-export const UPDATED = "2026-11-05";
+export const UPDATED = "2026-12-15";
 
 export interface LegalSection {
   heading: string;
@@ -139,6 +139,7 @@ const PRIVACY: Record<Locale, LegalDocument> = {
             "A CV or portfolio you choose to upload, and the short brief written from it. We keep both.",
             "Portfolio links you enter. We store them as text and do not visit them.",
             "Your XP, level and badges.",
+            "For each practice conversation you ask feedback on: its score and the coach's written feedback, so you can see your progress on that scenario. The conversation itself is not kept.",
             "If you turn your camera on during a session, a few small still frames are sent to the AI provider to read your camera presence — eye contact, posture, framing. The frames are not stored; only that reading is kept with the session.",
             "If you paid for a subscription before Mockio became free, its status, so you can see and cancel it. Card details never reached us.",
           ],
@@ -248,6 +249,7 @@ const PRIVACY: Record<Locale, LegalDocument> = {
             "El CV o portfolio que decidas subir, y el resumen corto escrito a partir de él. Guardamos los dos.",
             "Los enlaces de portfolio que ingreses. Los guardamos como texto y no los visitamos.",
             "Tu XP, nivel e insignias.",
+            "De cada conversación de práctica en la que pides feedback: su nota y el feedback escrito del coach, para que veas tu progreso en ese escenario. La conversación en sí no se guarda.",
             "Si enciendes la cámara durante una sesión, unas pocas imágenes fijas pequeñas se envían al proveedor de IA para leer tu presencia en cámara: contacto visual, postura, encuadre. Las imágenes no se guardan; solo se guarda esa lectura con la sesión.",
             "Si pagaste una suscripción antes de que Mockio fuera gratuito, su estado, para que puedas verla y cancelarla. Los datos de tu tarjeta nunca llegaron a nosotros.",
           ],
@@ -357,6 +359,7 @@ const PRIVACY: Record<Locale, LegalDocument> = {
             "O CV ou portfólio que você escolher enviar, e o resumo curto escrito a partir dele. Guardamos os dois.",
             "Os links de portfólio que você inserir. Guardamos como texto e não os visitamos.",
             "Seu XP, nível e selos.",
+            "De cada conversa de prática em que você pede feedback: a nota e o feedback escrito do coach, para você ver seu progresso nesse cenário. A conversa em si não é guardada.",
             "Se você ligar a câmera durante uma sessão, algumas imagens fixas pequenas são enviadas ao provedor de IA para ler sua presença na câmera: contato visual, postura, enquadramento. As imagens não são guardadas; só essa leitura fica com a sessão.",
             "Se você pagou uma assinatura antes de o Mockio ser gratuito, o status dela, para que você possa vê-la e cancelá-la. Os dados do cartão nunca chegaram até nós.",
           ],

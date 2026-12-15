@@ -775,7 +775,14 @@ export function Rehearse({ thesis, onChange }: { thesis: StoredThesis; onChange:
   const navigate = useNavigate();
   const { locale } = useLocale();
   /** Sent here from the observations, with the mode and the material set. */
-  const arrived = (useLocation().state ?? null) as { focus?: Focus; material?: string; autostart?: boolean } | null;
+  const arrived = (useLocation().state ?? null) as {
+    focus?: Focus;
+    material?: string;
+    autostart?: boolean;
+    /** Chosen on the home card's "Adjust". */
+    difficulty?: Difficulty;
+    language?: "es" | "en" | "fr" | "pt";
+  } | null;
   /** Sent with one click from the home screen: the jury starts once the panel is loaded. */
   const autostarted = useRef(false);
   const [formats, setFormats] = useState<DefenseFormatInfo[]>([]);
@@ -829,8 +836,10 @@ export function Rehearse({ thesis, onChange }: { thesis: StoredThesis; onChange:
       return "";
     }
   });
-  const [difficulty, setDifficulty] = useState<Difficulty>("estandar");
-  const [languageOverride, setLanguageOverride] = useState<"es" | "en" | "fr" | "pt" | null>(null);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() =>
+    arrived?.difficulty && arrived.difficulty in DIFFICULTY_LABEL ? arrived.difficulty : "estandar",
+  );
+  const [languageOverride, setLanguageOverride] = useState<"es" | "en" | "fr" | "pt" | null>(() => arrived?.language ?? null);
   /** Which defence, by degree: from the cover, then the student's own choice. */
   const [scenario, setScenario] = useState<DefenseScenario>(() => scenarioForDegree(thesis.analysis.degree));
   const shape = SCENARIO_OPTIONS[scenario];
