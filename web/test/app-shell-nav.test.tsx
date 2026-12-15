@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/platform/AppShell";
 import { SPACE_KEY } from "@/lib/spaces";
@@ -25,14 +25,10 @@ function renderShell(path: string) {
 }
 
 describe("app navigation", () => {
-  it("keeps Education to three sections and shows the thesis's screens as tabs inside it", async () => {
+  it("has three places, and the thesis's screens as tabs once inside it", async () => {
     renderShell("/app/tesis/diagnostico");
     const bar = (await screen.findAllByRole("navigation", { name: "Sections" }))[0]!;
-    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Home",
-      "My thesis",
-      "Academic scenarios",
-    ]);
+    expect(within(bar).getAllByRole("link").map((link) => link.textContent)).toEqual(["Home", "My thesis", "My sessions"]);
     expect(within(bar).getByRole("link", { name: "My thesis" })).toHaveAttribute("aria-current", "page");
 
     const tabs = screen.getByRole("navigation", { name: "My thesis" });
@@ -40,17 +36,26 @@ describe("app navigation", () => {
     expect(within(tabs).getByRole("link", { name: /Diagnosis/ })).toHaveAttribute("aria-current", "page");
   });
 
-  it("groups the interview screens under Interviews in Professional", async () => {
-    renderShell("/app/applications");
+  it("is the same for everyone: no workspace switch and no second search", async () => {
+    renderShell("/app");
     const bar = (await screen.findAllByRole("navigation", { name: "Sections" }))[0]!;
-    expect(within(bar).getByRole("link", { name: "Interviews" })).toHaveAttribute("aria-current", "page");
-    const tabs = screen.getByRole("navigation", { name: "Interviews" });
-    expect(within(tabs).getAllByRole("link")).toHaveLength(3);
+    expect(within(bar).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Professional" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Search" })).not.toBeInTheDocument();
   });
 
-  it("shows no tabs on a screen that is not part of a group", async () => {
-    renderShell("/app/training/education");
-    await screen.findAllByRole("navigation", { name: "Sections" });
+  it("counts a report as part of My sessions", async () => {
+    renderShell("/app/feedback");
+    const bar = (await screen.findAllByRole("navigation", { name: "Sections" }))[0]!;
+    expect(within(bar).getByRole("link", { name: "My sessions" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("navigation", { name: "My thesis" })).not.toBeInTheDocument();
+  });
+
+  it("keeps applications, context and settings one tap away in the account menu", async () => {
+    renderShell("/app");
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    for (const name of ["Applications", "Your context", "Settings"]) {
+      expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    }
   });
 });

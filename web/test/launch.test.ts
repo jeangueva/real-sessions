@@ -3,7 +3,7 @@ import { launchOf, launchTarget } from "@/lib/launch";
 
 describe("one-click launch", () => {
   it("sends each kind of rehearsal to the screen that starts it on its own", () => {
-    expect(launchTarget({ kind: "defense" })).toEqual({ to: "/app", state: { autostart: true } });
+    expect(launchTarget({ kind: "defense" })).toEqual({ to: "/app/tesis/ensayar", state: { autostart: true } });
     expect(launchTarget({ kind: "catalogue", domain: "education", id: "advisor-scope" })).toEqual({
       to: "/app/training/education?id=advisor-scope",
       state: { autostart: true },

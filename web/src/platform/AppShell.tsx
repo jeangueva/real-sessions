@@ -1,13 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ScreenBoundary } from "./ScreenBoundary";
-import { WorkspaceNav } from "./WorkspaceNav";
-import { OmniSearch } from "./OmniSearch";
-import { indexFor, useHomeCatalogue } from "./useHomeCatalogue";
 import {
   Home,
-  MessagesSquare,
-  Compass,
   BookOpenCheck,
   Briefcase,
   ClipboardCheck,
@@ -20,7 +15,6 @@ import {
   Presentation,
   Route,
   Settings,
-  Search,
   ShieldCheck,
   Sparkles,
   ChevronDown,
@@ -34,7 +28,6 @@ import { Mark, Wordmark } from "@/design-system";
 import ShinyText from "@/components/bits/ShinyText";
 import { useTokenColor } from "@/hooks/useTokenColor";
 import {
-  SPACE_HOME,
   rememberSpace,
   spaceOf,
   storedSpace,
@@ -75,10 +68,10 @@ interface Entry {
 }
 
 const GROUP_COPY = {
-  es: { thesis: "Mi tesis", practise: "Practicar" },
-  en: { thesis: "My thesis", practise: "Practise" },
-  pt: { thesis: "Meu trabalho", practise: "Praticar" },
-  fr: { thesis: "Mon mémoire", practise: "S'entraîner" },
+  es: { thesis: "Mi tesis", sessions: "Mis sesiones" },
+  en: { thesis: "My thesis", sessions: "My sessions" },
+  pt: { thesis: "Meu trabalho", sessions: "Minhas sessões" },
+  fr: { thesis: "Mon mémoire", sessions: "Mes séances" },
 };
 
 /**
@@ -89,43 +82,32 @@ const GROUP_COPY = {
  * "My thesis", and everything about getting hired is one, "Interviews"; their
  * screens are tabs once inside.
  */
-function useSpaceEntries(space: Space): Entry[] {
-  const t = useT();
+function useSpaceEntries(_space: Space): Entry[] {
   const tt = useThesisT();
+  const t = useT();
   const { locale } = useLocale();
   const g = GROUP_COPY[locale as keyof typeof GROUP_COPY] ?? GROUP_COPY.en;
-  if (space === "defense") {
-    return [
-      { to: SPACE_HOME.defense, label: t("nav.home"), short: t("nav.home"), icon: Home, end: true, tour: "education" },
-      {
-        to: thesisPath("ensayar"), label: g.thesis, short: g.thesis, icon: Mic, end: true, tour: "thesis",
-        children: [
-          { to: thesisPath("ensayar"), label: tt("tabRehearse"), short: tt("shortRehearse"), icon: Mic, end: true, tour: "ensayar" },
-          { to: thesisPath("diagnostico"), label: tt("tabDiagnosis"), short: tt("shortDiagnosis"), icon: FileSearch, end: false, tour: "diagnostico" },
-          { to: thesisPath("repaso"), label: tt("tabStudy"), short: tt("shortStudy"), icon: BookOpenCheck, end: false, tour: "repaso" },
-          { to: thesisPath("diapositivas"), label: tt("tabSlides"), short: tt("shortSlides"), icon: Presentation, end: false, tour: "diapositivas" },
-          { to: thesisPath("observaciones"), label: tt("tabObservations"), short: tt("shortObservations"), icon: ClipboardCheck, end: false, tour: "observaciones" },
-          { to: thesisPath("mas"), label: tt("railMore"), short: tt("shortMore"), icon: Sparkles, end: false, tour: "mas" },
-        ],
-        also: ["/app/thesis"],
-      },
-      { to: "/app/training/education", label: t("nav.academicScenarios"), short: t("nav.scenariosShort"), icon: GraduationCap, end: false, tour: "academic" },
-    ];
-  }
+  // Three places, whatever is being rehearsed: the box that starts anything,
+  // the thesis (the one thing that has tools of its own), and what you have
+  // done. Everything else starts from the box.
   return [
-    { to: SPACE_HOME.career, label: t("nav.home"), short: t("nav.home"), icon: Home, end: true, tour: "professional" },
+    { to: "/app", label: t("nav.home"), short: t("nav.home"), icon: Home, end: true, tour: "home" },
     {
-      to: "/app/practice", label: t("nav.interviews"), short: t("nav.interviewsShort"), icon: Play, end: false, tour: "interviews",
+      to: thesisPath("ensayar"), label: g.thesis, short: g.thesis, icon: Mic, end: true, tour: "thesis",
       children: [
-        { to: "/app/practice", label: g.practise, short: g.practise, icon: Play, end: false, tour: "practice" },
-        { to: "/app/applications", label: t("nav.applications"), short: t("nav.applicationsShort"), icon: Briefcase, end: false, tour: "applications" },
-        { to: "/app/profile", label: t("nav.context"), short: t("nav.contextShort"), icon: FileUser, end: false, tour: "profile" },
+        { to: thesisPath("ensayar"), label: tt("tabRehearse"), short: tt("shortRehearse"), icon: Mic, end: true, tour: "ensayar" },
+        { to: thesisPath("diagnostico"), label: tt("tabDiagnosis"), short: tt("shortDiagnosis"), icon: FileSearch, end: false, tour: "diagnostico" },
+        { to: thesisPath("repaso"), label: tt("tabStudy"), short: tt("shortStudy"), icon: BookOpenCheck, end: false, tour: "repaso" },
+        { to: thesisPath("diapositivas"), label: tt("tabSlides"), short: tt("shortSlides"), icon: Presentation, end: false, tour: "diapositivas" },
+        { to: thesisPath("observaciones"), label: tt("tabObservations"), short: tt("shortObservations"), icon: ClipboardCheck, end: false, tour: "observaciones" },
+        { to: thesisPath("mas"), label: tt("railMore"), short: tt("shortMore"), icon: Sparkles, end: false, tour: "mas" },
       ],
-      also: ["/app/session", "/app/feedback", "/app/interviews"],
+      also: ["/app/thesis"],
     },
-    { to: "/app/training/professional", label: t("nav.conversations"), short: t("nav.conversationsShort"), icon: MessagesSquare, end: false, tour: "conversations" },
-    { to: "/app/intuition", label: t("nav.intuition"), short: t("nav.intuition"), icon: Compass, end: false, tour: "intuition" },
-    { to: "/app/progress", label: t("nav.progress"), short: t("nav.progressShort"), icon: Route, end: false, tour: "progress" },
+    {
+      to: "/app/progress", label: g.sessions, short: g.sessions, icon: Route, end: false, tour: "progress",
+      also: ["/app/feedback", "/app/interviews", "/app/history", "/app/share"],
+    },
   ];
 }
 
@@ -139,7 +121,7 @@ function entryActive(entry: Entry, pathname: string): boolean {
       (entry.also ?? []).some((prefix) => own(prefix, false))
     );
   }
-  return own(entry.to, entry.end);
+  return own(entry.to, entry.end) || (entry.also ?? []).some((prefix) => own(prefix, false));
 }
 
 /**
@@ -206,7 +188,6 @@ export function AppShell() {
   const [isPremium, setIsPremium] = useState(false);
   /** The name from Settings → Account, shown instead of the email. */
   const [name, setName] = useState("");
-  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     fetchPreferences()
@@ -227,19 +208,6 @@ export function AppShell() {
       .catch(() => setReviewer(false));
   }, []);
 
-  // Ctrl+K / ⌘K opens the search from anywhere, the way it does in most apps
-  // people already use. Not during a call, where typing is answering.
-  useEffect(() => {
-    if (inCall) return;
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setSearching(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [inCall]);
 
   useEffect(() => {
     // The gate. Every screen below this needs an account — there is no
@@ -274,10 +242,12 @@ export function AppShell() {
   if (session === null || session.kind !== "user") return null;
 
   const who = name || session.email || "";
+  // What is yours rather than a place to rehearse: kept one tap away in the
+  // account menu, so the bar holds only the three places.
   const account = [
-    ...(space === "defense"
-      ? [{ to: "/app/advisor", label: tt("railForAdvisors"), icon: GraduationCap }]
-      : []),
+    { to: "/app/applications", label: t("nav.applications"), icon: Briefcase },
+    { to: "/app/profile", label: t("nav.context"), icon: FileUser },
+    { to: "/app/advisor", label: tt("railForAdvisors"), icon: GraduationCap },
     { to: "/app/settings", label: t("nav.settings"), icon: Settings },
     ...(reviewer ? [{ to: "/app/review", label: t("nav.review"), icon: ShieldCheck }] : []),
   ];
@@ -291,7 +261,6 @@ export function AppShell() {
         isPremium={isPremium}
         who={who}
         email={session.email}
-        onSearch={() => setSearching(true)}
       />
 
       {/* `pb-20 md:pb-0` reserves the height of the mobile bar, which is
@@ -320,7 +289,6 @@ export function AppShell() {
           along the bottom, and the sections' tabs sat on top of them and over
           the defence clock. Leaving goes through the call's red button. */}
       {!inCall && <MobileNav entries={entries} space={space} />}
-      {searching && <SearchDialog space={space} onClose={() => setSearching(false)} />}
     </div>
   );
 }
@@ -344,7 +312,6 @@ function TopBar({
   isPremium,
   who,
   email,
-  onSearch,
 }: {
   space: Space;
   entries: Entry[];
@@ -352,15 +319,13 @@ function TopBar({
   isPremium: boolean;
   who: string;
   email: string | null;
-  onSearch: () => void;
 }) {
   const t = useT();
-  const copy = useShellCopy();
   const initial = (who.trim()[0] ?? "·").toUpperCase();
   return (
     <header className="nav-lifted sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 items-center gap-3 px-3 sm:px-5 lg:gap-6 lg:px-10">
-        <Link to={SPACE_HOME[space]} className="focus-ring flex shrink-0 items-center gap-2.5 rounded-[0.6rem]" aria-label="Mockio">
+        <Link to="/app" className="focus-ring flex shrink-0 items-center gap-2.5 rounded-[0.6rem]" aria-label="Mockio">
           <Mark size={30} className="rounded-[0.55rem] shadow-card" />
           <Wordmark mark={false} className="hidden text-lg font-semibold text-cream-bright xl:inline-flex" />
         </Link>
@@ -373,21 +338,6 @@ function TopBar({
         </nav>
 
         <div className="ml-auto flex min-w-0 shrink items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={onSearch}
-            aria-label={copy.search}
-            title={`${copy.search} (Ctrl+K)`}
-            data-tour="search-all"
-            className="focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-full text-cream-bright transition-colors hover:bg-surface-lift"
-          >
-            <Search className="h-5 w-5" aria-hidden />
-          </button>
-
-          <div className="flex min-w-0">
-            <WorkspaceNav space={space} />
-          </div>
-
           {isPremium && (
             <span className="hidden rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent-text xl:inline-flex">
               <PremiumShine />
@@ -601,56 +551,6 @@ function Menu({
       )}
     </div>
   );
-}
-
-/**
- * The search, from anywhere: the same field as on the home screen, in a
- * dialog over the current page. The catalogue is fetched when it opens.
- */
-function SearchDialog({ space, onClose }: { space: Space; onClose: () => void }) {
-  const copy = useShellCopy();
-  const catalogue = useHomeCatalogue();
-  const items = indexFor(catalogue.index, space);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={copy.search}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-[12vh] backdrop-blur-sm"
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-2xl">
-        <OmniSearch
-          items={items}
-          suggested={items.filter((item) => item.kind === "scenario").slice(0, 4)}
-          space={space}
-          autoFocus
-          onDone={onClose}
-        />
-      </div>
-    </div>
-  );
-}
-
-const SHELL_COPY = {
-  es: { search: "Buscar" },
-  en: { search: "Search" },
-  pt: { search: "Buscar" },
-  fr: { search: "Rechercher" },
-};
-
-function useShellCopy() {
-  const { locale } = useLocale();
-  return SHELL_COPY[locale as keyof typeof SHELL_COPY] ?? SHELL_COPY.en;
 }
 
 /**

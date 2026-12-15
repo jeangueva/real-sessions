@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
+import { isThesisSection, thesisPath } from "@/lib/spaces";
 import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PublicLanding } from "@/components/PublicLanding";
@@ -36,10 +37,11 @@ const ShareCard = lazy(() => import("@/platform/ShareCard").then((m) => ({ defau
 const Applications = lazy(() => import("@/platform/Applications").then((m) => ({ default: m.Applications })));
 const Advisor = lazy(() => import("@/platform/Advisor").then((m) => ({ default: m.Advisor })));
 const Warmup = lazy(() => import("@/platform/Warmup").then((m) => ({ default: m.Warmup })));
-/** /app/thesis → /app, carrying the query and the tab in the hash. */
+/** /app/thesis → the thesis's own address, carrying the query and the tab named in the hash. */
 function ThesisMoved() {
   const { search, hash } = useLocation();
-  return <Navigate to={`/app${search}${hash}`} replace />;
+  const section = hash.slice(1);
+  return <Navigate to={`${thesisPath(isThesisSection(section) ? section : "ensayar")}${search}`} replace />;
 }
 
 const Thesis = lazy(() => import("@/platform/Thesis").then((m) => ({ default: m.Thesis })));
@@ -153,9 +155,11 @@ export function App() {
         >
           {/* Sustentación is the product: the app opens on the thesis. Interview
               practice lives one tab over, as what comes after the defence. */}
-          <Route index element={<Suspense fallback={null}><Thesis /></Suspense>} />
-          <Route path="education" element={<WorkspaceHome space="defense" />} />
-          <Route path="professional" element={<WorkspaceHome space="career" />} />
+          {/* One entry point. The old per-workspace homes, which people may
+              have bookmarked, land on it. */}
+          <Route index element={<WorkspaceHome space="career" />} />
+          <Route path="education" element={<Navigate to="/app" replace />} />
+          <Route path="professional" element={<Navigate to="/app" replace />} />
           <Route path="training/custom" element={<Suspense fallback={null}><CustomScenario /></Suspense>} />
           <Route path="training/education" element={<Suspense fallback={null}><TrainingConversations domain="education" /></Suspense>} />
           <Route path="training/professional" element={<Suspense fallback={null}><TrainingConversations domain="professional" /></Suspense>} />

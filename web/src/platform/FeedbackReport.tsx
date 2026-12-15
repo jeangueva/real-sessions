@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { thesisPath } from "@/lib/spaces";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link, useLocation } from "react-router-dom";
@@ -529,7 +530,7 @@ function FeedbackBody({
           <div className="flex flex-wrap items-center gap-2">
             {/* The way forward is the loudest thing on the page. Going again
                 straight away is what turns a bad answer into a practised one. */}
-            <Link to={evaluation.acta ? "/app" : "/app/practice"}>
+            <Link to={evaluation.acta ? thesisPath("ensayar") : "/app/practice"}>
               <Action>{t("feedback.again")}</Action>
             </Link>
             {share?.historyId ? (

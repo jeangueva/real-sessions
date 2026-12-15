@@ -622,7 +622,7 @@ export function PublicLanding() {
           { label: c.professional, href: "#professional" },
           { label: c.free, href: "#support" },
         ]}
-        cta={{ label: c.start, to: "/app/education" }}
+        cta={{ label: c.start, to: "/app" }}
       />
 
       <main id="content">
@@ -661,13 +661,13 @@ export function PublicLanding() {
 
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Magnet padding={60} magnetStrength={4}>
-                  <Link to="/app/education">
+                  <Link to="/app">
                     <Action withArrow className="px-6 py-3 text-base">
                       {c.start}
                     </Action>
                   </Link>
                 </Magnet>
-                <Link to="/app/professional">
+                <Link to="/app">
                   <Action tone="glass" withArrow className="px-6 py-3 text-base">
                     {c.professional}
                   </Action>

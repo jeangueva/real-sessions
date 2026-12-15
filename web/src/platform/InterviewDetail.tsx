@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { thesisPath } from "@/lib/spaces";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from "lucide-react";
 import { Action, FadeRise, Panel, ScoreRing, DisclosureMark } from "@/design-system";
@@ -58,7 +59,7 @@ export function InterviewDetail() {
   // A defence is repeated from the thesis; an interview from its setup.
   const repeat = () =>
     entry.stage.startsWith("Sustentación")
-      ? navigate("/app")
+      ? navigate(thesisPath("ensayar"))
       : navigate("/app/practice", { state: { repeatId: entry.id } });
 
   return (
