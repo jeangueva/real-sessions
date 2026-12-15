@@ -74,6 +74,7 @@ export function featureFor(path: string): string {
   if (path === "/api/thesis" || path.startsWith("/api/thesis/page")) return "thesis-analysis";
   if (path.startsWith("/api/thesis/")) return `thesis-${path.slice("/api/thesis/".length).split("/")[0]}`;
   if (path === "/api/training/custom/draft") return "custom-draft";
+  if (path === "/api/training/plan") return "plan";
   if (path.startsWith("/api/training/intuition")) return "intuition";
   if (path.startsWith("/api/training/conversations")) return "conversation";
   if (path.startsWith("/api/voice")) return "voice";
