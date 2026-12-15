@@ -172,6 +172,48 @@ describe("training and support HTTP routes", () => {
     expect(api.provider.prompts.at(-1)).toContain('"education"');
   });
 
+  it("turns one sentence into a rehearsal ready to start, for each kind", async () => {
+    await api.authenticate();
+    const plan = async (text: string, reply: unknown) => {
+      api.provider.reply(JSON.stringify(reply));
+      const res = await api.call("/api/training/plan", post({ text, language: "es" }));
+      return { status: res.status, body: (await res.json()) as { plan?: Record<string, unknown>; error?: string } };
+    };
+
+    const defense = await plan("quiero ensayar mi sustentación", {
+      allowed: true, kind: "defense", title: "Ensayo de sustentación", avatars: ["Presidente", "Metodólogo", "Especialista"], language: "es",
+    });
+    expect(defense.status).toBe(200);
+    expect(defense.body.plan).toMatchObject({ kind: "defense", avatars: ["Presidente", "Metodólogo", "Especialista"] });
+
+    const posting = "Buscamos Product Manager para Yape.\n" + "Responsabilidades: discovery, roadmap y métricas.\n".repeat(8);
+    const interview = await plan(posting, {
+      allowed: true, kind: "interview", title: "Entrevista para Product Manager en Yape", avatars: ["Entrevistadora"], language: "es",
+      interview: { role: "Product Manager", company: "Yape" },
+    });
+    expect(interview.body.plan).toMatchObject({ kind: "interview", role: "Product Manager", company: "Yape", language: "es" });
+    // A pasted advertisement goes to the interviewer as the posting.
+    expect(interview.body.plan!.jobPosting).toBe(posting.trim());
+
+    const short = await plan("entrevista de PM", {
+      allowed: true, kind: "interview", title: "Entrevista de PM", avatars: ["Entrevistador"], interview: { role: "PM" },
+    });
+    expect(short.body.plan).toMatchObject({ company: "", jobPosting: "" });
+
+    const conversation = await plan("pedirle un aumento a mi jefa", {
+      allowed: true, kind: "conversation", title: "Pedir un aumento", avatars: ["Tu jefa"], language: "es",
+      scenario: { domain: "professional", title: "Pedir un aumento", role: "Una jefa con el presupuesto cerrado", brief: "Llevas dos años y asumiste más responsabilidades.", goal: "Acordar una fecha para revisar tu salario." },
+    });
+    expect(conversation.body.plan).toMatchObject({ kind: "conversation", scenario: { title: "Pedir un aumento" } });
+  });
+
+  it("refuses to plan something that cannot be rehearsed", async () => {
+    await api.authenticate();
+    api.provider.reply(JSON.stringify({ allowed: false, reason: "Harassment." }));
+    const res = await api.call("/api/training/plan", post({ text: "asustar a mi vecino", language: "es" }));
+    expect(res.status).toBe(422);
+  });
+
   it("explains when a described scenario cannot be rehearsed", async () => {
     await api.authenticate();
     api.provider.reply(JSON.stringify({ allowed: false, reason: "Harassment." }));

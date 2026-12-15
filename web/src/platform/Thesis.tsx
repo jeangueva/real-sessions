@@ -775,7 +775,9 @@ export function Rehearse({ thesis, onChange }: { thesis: StoredThesis; onChange:
   const navigate = useNavigate();
   const { locale } = useLocale();
   /** Sent here from the observations, with the mode and the material set. */
-  const arrived = (useLocation().state ?? null) as { focus?: Focus; material?: string } | null;
+  const arrived = (useLocation().state ?? null) as { focus?: Focus; material?: string; autostart?: boolean } | null;
+  /** Sent with one click from the home screen: the jury starts once the panel is loaded. */
+  const autostarted = useRef(false);
   const [formats, setFormats] = useState<DefenseFormatInfo[]>([]);
   const [progress, setProgress] = useState<DefenseProgressPoint[]>([]);
   const [catalogue, setCatalogue] = useState<CareerCatalogue | null>(null);
@@ -937,6 +939,17 @@ export function Rehearse({ thesis, onChange }: { thesis: StoredThesis; onChange:
       },
     });
   };
+
+  useEffect(() => {
+    if (!arrived?.autostart || autostarted.current || !canBegin || careerBusy) return;
+    // The career's jury is part of the panel: wait for the catalogue, or for
+    // it to have failed, so the one-click rehearsal is the same one a click
+    // here would start.
+    if (!catalogue && !careerError) return;
+    autostarted.current = true;
+    begin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrived?.autostart, canBegin, careerBusy, catalogue, careerError]);
 
   const select =
     "focus-ring w-full rounded-xl bg-surface-card px-3 py-2.5 text-sm text-cream-bright disabled:opacity-50";

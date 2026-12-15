@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { SCENARIO_ES, SCENARIO_FR, SCENARIO_PT } from "@/lib/training-copy";
 import { Globe2, GraduationCap, MessagesSquare, RotateCcw, Sparkles, Terminal } from "lucide-react";
@@ -290,6 +290,10 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
   // Opened from a card or the search: that scenario, preselected.
   const [params] = useSearchParams();
   const wanted = params.get("id");
+  // Sent with one click from the home screen: start the partner as soon as
+  // the catalogue is in, once, instead of waiting for a second click here.
+  const [autostart] = useState(() => Boolean((location.state as { autostart?: boolean } | null)?.autostart));
+  const autostarted = useRef(false);
 
   const [scenarios, setScenarios] = useState<ScenarioItem[]>([]);
   const [cultures, setCultures] = useState<CultureItem[]>([]);
@@ -442,6 +446,13 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
       setBusy(null);
     }
   }
+
+  useEffect(() => {
+    if (!autostart || autostarted.current || loading || session || !activeScenario) return;
+    autostarted.current = true;
+    void handleStart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autostart, loading, activeScenario?.id]);
 
   return (
     <main>

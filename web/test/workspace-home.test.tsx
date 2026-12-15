@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
-import { renderScreen, stubApi } from "./support/render";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { stubApi } from "./support/render";
 import { WorkspaceHome } from "@/platform/WorkspaceHome";
 import { indexFor } from "@/platform/useHomeCatalogue";
 import { customPath, type SearchItem } from "@/lib/search";
@@ -23,43 +24,61 @@ function stub() {
   });
 }
 
+function Where() {
+  const location = useLocation();
+  return <p data-testid="where">{location.pathname + location.search + JSON.stringify(location.state ?? null)}</p>;
+}
+
+function renderHome(plan?: unknown, thesis: unknown = null) {
+  stubApi({
+    "/api/training/catalogue": CATALOGUE,
+    "/api/catalogue": { roles: [{ id: "pm", label: "Product Manager", focus: "discovery" }], companies: [] },
+    "/api/thesis": { thesis },
+    ...(plan ? { "/api/training/plan": { plan } } : {}),
+  });
+  return render(
+    <MemoryRouter initialEntries={["/app/professional"]}>
+      <WorkspaceHome space="career" />
+      <Routes>
+        <Route path="*" element={<Where />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe("workspace home", () => {
-  it("shows only the academic world in Education", async () => {
-    stub();
-    renderScreen(<WorkspaceHome space="defense" />, "/app/education");
-    expect(await screen.findByRole("heading", { name: "Academic scenarios" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Your thesis" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Most popular" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Work conversations" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Say no to a founder")).not.toBeInTheDocument();
-    expect(screen.queryByText("Product Manager")).not.toBeInTheDocument();
+  it("is one box to describe a rehearsal, with popular scenarios under it", async () => {
+    renderHome();
+    expect(screen.getByRole("heading", { name: "What do you want to rehearse?" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "What do you want to rehearse?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Popular scenarios" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Say no to a founder/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Thesis defence rehearsal/ })).toBeInTheDocument();
   });
 
-  it("shows only the working world in Professional", async () => {
-    stub();
-    renderScreen(<WorkspaceHome space="career" />, "/app/professional");
-    expect(await screen.findByRole("heading", { name: "Work conversations" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Most popular" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Your thesis" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Negotiate thesis scope with your advisor")).not.toBeInTheDocument();
+  it("starts a popular scenario with one click", async () => {
+    renderHome();
+    fireEvent.click(await screen.findByRole("button", { name: /Say no to a founder/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent('/app/training/professional?id=founder-no{"autostart":true}');
   });
 
-  it("offers to make one for you right under the search, in the open workspace", async () => {
-    stub();
-    renderScreen(<WorkspaceHome space="defense" />, "/app/education");
-    await screen.findByRole("heading", { name: "Academic scenarios" });
-    expect(screen.getByRole("link", { name: "Make one for you" })).toHaveAttribute(
-      "href",
-      "/app/training/custom?domain=education",
-    );
+  it("turns what was typed into one card, and one click starts it", async () => {
+    renderHome({ kind: "interview", title: "Product Manager interview at Yape", avatars: ["Interviewer"], language: "es", role: "Product Manager", company: "Yape", jobPosting: "" });
+    fireEvent.change(screen.getByRole("textbox", { name: "What do you want to rehearse?" }), { target: { value: "PM interview at Yape" } });
+    fireEvent.click(screen.getByRole("button", { name: "Prepare rehearsal" }));
+    expect(await screen.findByRole("heading", { name: "Product Manager interview at Yape" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.getByTestId("where")).toHaveTextContent('/app/session');
+    expect(screen.getByTestId("where")).toHaveTextContent('"company":"Yape","role":"Product Manager"');
   });
 
-  it("rotates featured items in a carousel that can be paused", async () => {
-    stub();
-    renderScreen(<WorkspaceHome space="career" />, "/app/professional");
-    await screen.findByRole("heading", { name: "Work conversations" });
-    expect(screen.getAllByRole("button", { name: /Go to featured item/ })).toHaveLength(3);
-    expect(screen.getByRole("button", { name: "Pause featured" })).toBeInTheDocument();
+  it("asks for the thesis before a defence it has not read", async () => {
+    renderHome({ kind: "defense", title: "Thesis defence rehearsal", avatars: [], language: "es" });
+    fireEvent.change(screen.getByRole("textbox", { name: "What do you want to rehearse?" }), { target: { value: "my defence" } });
+    fireEvent.click(screen.getByRole("button", { name: "Prepare rehearsal" }));
+    await screen.findByRole("heading", { name: "Thesis defence rehearsal", level: 2 });
+    expect(screen.getAllByRole("button", { name: "Attach thesis (PDF)" }).length).toBeGreaterThan(1);
+    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
   });
 });
 
