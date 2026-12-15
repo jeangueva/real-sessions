@@ -10,15 +10,16 @@ export function isThesisSection(value: string | undefined | null): value is Thes
   return Boolean(value) && (THESIS_SECTIONS as readonly string[]).includes(value as string);
 }
 
-/** The address of a thesis section. Rehearsing is the workspace's front door. */
+/** The address of a thesis section. `/app` itself is the home screen's box. */
 export function thesisPath(section: ThesisSection): string {
-  return section === "ensayar" ? "/app" : `/app/tesis/${section}`;
+  return `/app/tesis/${section}`;
 }
 
 /** Where each space opens. */
 export const SPACE_HOME: Record<Space, string> = {
-  defense: "/app/education",
-  career: "/app/professional",
+  // One home for both now: the box decides what is rehearsed.
+  defense: "/app",
+  career: "/app",
 };
 
 const DEFENSE_PREFIXES = ["/app/education", "/app/training/education", "/app/tesis", "/app/thesis", "/app/advisor"];
@@ -43,7 +44,7 @@ const CAREER_PREFIXES = [
  */
 export function spaceOf(pathname: string): Space | null {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/app") return "defense";
+  if (path === "/app") return null;
   const within = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
   if (DEFENSE_PREFIXES.some(within)) return "defense";
   if (CAREER_PREFIXES.some(within)) return "career";

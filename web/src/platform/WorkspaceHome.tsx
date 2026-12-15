@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowUp, ChevronLeft, ChevronRight, FileText, Paperclip, Pencil, Play, SlidersHorizontal, X } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
 import { ApiError, fetchThesis, uploadThesis } from "@/lib/api";
 import { launch, launchOf, type Language, type Launch, type LaunchSettings, type Plan } from "@/lib/launch";
-import type { Space } from "@/lib/spaces";
+import { isThesisSection, thesisPath, type Space } from "@/lib/spaces";
 import { useHomeCatalogue, type HomeCatalogue } from "./useHomeCatalogue";
 
 /**
@@ -24,7 +24,7 @@ const COPY = {
   es: {
     title: "¿Qué quieres ensayar?",
     placeholder: "Cuéntame la situación, pega un aviso de trabajo o adjunta tu tesis…",
-    attach: "Adjuntar tesis (PDF)",
+    attach: "Adjuntar tesis",
     send: "Preparar ensayo",
     remove: "Quitar archivo",
     reading: "Mocki está leyendo tu tesis. Toma alrededor de un minuto…",
@@ -32,14 +32,14 @@ const COPY = {
     start: "Empezar",
     edit: "Cambiar",
     becomes: "Mocki será",
-    needsThesis: "Adjunta tu tesis en PDF y el jurado la leerá antes de preguntarte.",
+    needsThesis: "Adjunta tu tesis y el jurado la leerá antes de preguntarte.",
     kinds: { defense: "Sustentación", interview: "Entrevista", conversation: "Conversación" },
     suggestions: ["Ensayar mi sustentación", "Entrevista para Product Manager", "Pedirle un aumento a mi jefa", "Presentar mi proyecto al equipo"],
     popular: "Escenarios populares",
     prev: "Anteriores",
     next: "Siguientes",
     failed: "No se pudo preparar el ensayo. Intenta de nuevo.",
-    wrongFile: "Por ahora Mockio lee tesis en PDF.",
+    wrongFile: "Mockio lee tesis en PDF, Word (.docx) o fotos (JPG, PNG).",
     jury: ["Presidente", "Metodólogo", "Especialista"],
     adjust: "Ajustar",
     language: "Idioma",
@@ -61,7 +61,7 @@ const COPY = {
   en: {
     title: "What do you want to rehearse?",
     placeholder: "Describe the situation, paste a job ad or attach your thesis…",
-    attach: "Attach thesis (PDF)",
+    attach: "Attach thesis",
     send: "Prepare rehearsal",
     remove: "Remove file",
     reading: "Mocki is reading your thesis. It takes about a minute…",
@@ -69,14 +69,14 @@ const COPY = {
     start: "Start",
     edit: "Change",
     becomes: "Mocki becomes",
-    needsThesis: "Attach your thesis as a PDF and the jury will read it before they ask.",
+    needsThesis: "Attach your thesis and the jury will read it before they ask.",
     kinds: { defense: "Defence", interview: "Interview", conversation: "Conversation" },
     suggestions: ["Rehearse my thesis defence", "Product Manager interview", "Ask my manager for a raise", "Present my project to the team"],
     popular: "Popular scenarios",
     prev: "Previous",
     next: "Next",
     failed: "The rehearsal could not be prepared. Please try again.",
-    wrongFile: "For now Mockio reads theses as PDF.",
+    wrongFile: "Mockio reads theses as PDF, Word (.docx) or photos (JPG, PNG).",
     jury: ["Chair", "Methodologist", "Specialist"],
     adjust: "Adjust",
     language: "Language",
@@ -98,7 +98,7 @@ const COPY = {
   pt: {
     title: "O que você quer ensaiar?",
     placeholder: "Conte a situação, cole uma vaga ou anexe seu trabalho…",
-    attach: "Anexar trabalho (PDF)",
+    attach: "Anexar trabalho",
     send: "Preparar ensaio",
     remove: "Remover arquivo",
     reading: "Mocki está lendo seu trabalho. Leva cerca de um minuto…",
@@ -106,14 +106,14 @@ const COPY = {
     start: "Começar",
     edit: "Mudar",
     becomes: "Mocki será",
-    needsThesis: "Anexe seu trabalho em PDF e a banca vai lê-lo antes de perguntar.",
+    needsThesis: "Anexe seu trabalho e a banca vai lê-lo antes de perguntar.",
     kinds: { defense: "Defesa", interview: "Entrevista", conversation: "Conversa" },
     suggestions: ["Ensaiar minha defesa", "Entrevista para Product Manager", "Pedir um aumento à minha chefe", "Apresentar meu projeto à equipe"],
     popular: "Cenários populares",
     prev: "Anteriores",
     next: "Próximos",
     failed: "Não foi possível preparar o ensaio. Tente de novo.",
-    wrongFile: "Por enquanto o Mockio lê trabalhos em PDF.",
+    wrongFile: "O Mockio lê trabalhos em PDF, Word (.docx) ou fotos (JPG, PNG).",
     jury: ["Presidente", "Metodólogo", "Especialista"],
     adjust: "Ajustar",
     language: "Idioma",
@@ -135,7 +135,7 @@ const COPY = {
   fr: {
     title: "Que voulez-vous répéter ?",
     placeholder: "Décrivez la situation, collez une offre d'emploi ou joignez votre mémoire…",
-    attach: "Joindre le mémoire (PDF)",
+    attach: "Joindre le mémoire",
     send: "Préparer la répétition",
     remove: "Retirer le fichier",
     reading: "Mocki lit votre mémoire. Cela prend environ une minute…",
@@ -143,14 +143,14 @@ const COPY = {
     start: "Commencer",
     edit: "Modifier",
     becomes: "Mocki devient",
-    needsThesis: "Joignez votre mémoire en PDF et le jury le lira avant de vous interroger.",
+    needsThesis: "Joignez votre mémoire et le jury le lira avant de vous interroger.",
     kinds: { defense: "Soutenance", interview: "Entretien", conversation: "Conversation" },
     suggestions: ["Répéter ma soutenance", "Entretien de Product Manager", "Demander une augmentation", "Présenter mon projet à l'équipe"],
     popular: "Scénarios populaires",
     prev: "Précédents",
     next: "Suivants",
     failed: "La répétition n'a pas pu être préparée. Réessayez.",
-    wrongFile: "Pour l'instant Mockio lit les mémoires en PDF.",
+    wrongFile: "Mockio lit les mémoires en PDF, Word (.docx) ou photos (JPG, PNG).",
     jury: ["Président", "Méthodologue", "Spécialiste"],
     adjust: "Ajuster",
     language: "Langue",
@@ -183,6 +183,13 @@ export function WorkspaceHome(_props: { space: Space }) {
   const copy: Copy = COPY[locale as keyof typeof COPY] ?? COPY.en;
   const language = locale === "es" || locale === "pt" || locale === "fr" ? locale : "en";
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  // "/app#diagnostico" and friends were the thesis's tabs when the thesis was
+  // the home; a link saved back then still opens that tab.
+  useEffect(() => {
+    const section = hash.slice(1);
+    if (isThesisSection(section)) navigate(thesisPath(section), { replace: true });
+  }, [hash, navigate]);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status>({ phase: "idle" });
@@ -291,13 +298,14 @@ export function WorkspaceHome(_props: { space: Space }) {
               <input
                 ref={fileRef}
                 type="file"
-                accept="application/pdf,.pdf"
+                // The same files the thesis screen reads.
+                accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
                 className="hidden"
                 onChange={(event) => {
                   const picked = event.target.files?.[0] ?? null;
                   event.target.value = "";
                   if (!picked) return;
-                  if (!/\.pdf$/i.test(picked.name) && picked.type !== "application/pdf") {
+                  if (!/\.(pdf|docx|jpe?g|png)$/i.test(picked.name)) {
                     setStatus({ phase: "error", message: copy.wrongFile });
                     return;
                   }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { thesisPath } from "@/lib/spaces";
 import { SCENARIO_OPTIONS, type DefenseScenario } from "@/lib/defense-scenarios";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Lightbulb, Volume2, Zap } from "lucide-react";
@@ -787,7 +788,7 @@ export function LiveInterview() {
     voice.stopListening();
     camera.stop();
     screen.stop();
-    navigate(reportable && sessionId ? `/app/feedback` : defense ? "/app" : "/app/practice", {
+    navigate(reportable && sessionId ? `/app/feedback` : defense ? thesisPath("ensayar") : "/app/practice", {
       state: reportable && sessionId ? { sessionId, ...reportLabel(), ...(defense ? { defense: true } : {}) } : undefined,
     });
   };

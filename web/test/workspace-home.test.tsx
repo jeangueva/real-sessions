@@ -77,7 +77,7 @@ describe("workspace home", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "What do you want to rehearse?" }), { target: { value: "my defence" } });
     fireEvent.click(screen.getByRole("button", { name: "Prepare rehearsal" }));
     await screen.findByRole("heading", { name: "Thesis defence rehearsal", level: 2 });
-    expect(screen.getAllByRole("button", { name: "Attach thesis (PDF)" }).length).toBeGreaterThan(1);
+    expect(screen.getAllByRole("button", { name: "Attach thesis" }).length).toBeGreaterThan(1);
     expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
   });
 });
