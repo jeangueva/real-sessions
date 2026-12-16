@@ -5,7 +5,7 @@ Mockio corre en cuatro piezas, todas en planes gratuitos:
 | Pieza | Dónde | Qué hace |
 | --- | --- | --- |
 | Web y dominio | Cloudflare Workers (`wrangler.jsonc`) | Sirve `web/dist` y reenvía `/api` y `/lti` al backend |
-| Backend Node | Google Cloud Run (o Koyeb) con el `Dockerfile` | API, voz por WebSocket, IA |
+| Backend Node | Google Cloud Run con el `Dockerfile` | API, voz por WebSocket, IA |
 | Base de datos | Neon (Postgres) | Progreso, cuentas, costos de IA |
 | Caché | Upstash (Redis) | Conversaciones en curso y límites de uso |
 
@@ -62,7 +62,7 @@ el límite. Pon una alerta de presupuesto de 1 USD en Facturación para estar tr
 3. Desde la raíz del repo:
 
    ```bash
-   gcloud run deploy mockio-api --source . --region us-east1 --allow-unauthenticated --port 8787 --min-instances 0 --max-instances 2 --memory 512Mi --timeout 3600 --session-affinity
+   gcloud run deploy mockio-api --source . --region us-east4 --allow-unauthenticated --port 8787 --min-instances 0 --max-instances 2 --memory 512Mi --timeout 3600 --session-affinity
    ```
 
 4. En la consola de Cloud Run → `mockio-api` → **Editar y desplegar nueva revisión**
@@ -83,10 +83,11 @@ el límite. Pon una alerta de presupuesto de 1 USD en Facturación para estar tr
    Si la abres directo debe responder `{"error":"Forbidden."}`: así sabes que el
    secreto está funcionando.
 
-**Alternativa sin tarjeta: Koyeb.** Crea un servicio desde este repo de GitHub
-con el `Dockerfile`, puerto `8787`, instancia `Free`, las mismas variables, y usa
-su URL `https://….koyeb.app` como `BACKEND_URL`. La instancia gratis se duerme
-tras una hora sin tráfico.
+**Sin terminal:** en la consola, Cloud Run → **Deploy container** → *Continuously
+deploy from a repository* conecta el repo de GitHub y construye con el
+`Dockerfile` en cada push a `main`. Usa la región `us-east4`, que está junto a
+Neon y Upstash. Deja el chequeo de arranque en **TCP**: uno HTTP recibe 403
+porque no trae el secreto del Worker.
 
 **Primera visita del día:** con `min-instances 0` el backend se apaga cuando no
 hay nadie y la primera petición tarda unos segundos en despertarlo.
