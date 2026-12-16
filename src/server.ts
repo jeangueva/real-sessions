@@ -523,7 +523,7 @@ async function settlePackPayment(paymentId: string, expectedOwner?: string): Pro
   return granted ? "granted" : "already";
 }
 
-const DEFENSE_MODEL = process.env.REALSESSIONS_DEFENSE_MODEL ?? "anthropic/claude-sonnet-5";
+const DEFENSE_MODEL = process.env.REALSESSIONS_DEFENSE_MODEL ?? process.env.REALSESSIONS_MODEL ?? "anthropic/claude-sonnet-5";
 const DEFENSE_FALLBACKS = (process.env.REALSESSIONS_DEFENSE_FALLBACKS ?? "qwen/qwen3.7-plus")
   .split(",")
   .map((entry) => entry.trim())

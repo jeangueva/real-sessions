@@ -210,7 +210,7 @@ Write feedback in ${report}.`,
 
 /** A defence model: the deliberation is long reasoning over a long dossier. */
 const DEFENSE_EVALUATOR_MODEL =
-  process.env.REALSESSIONS_DEFENSE_EVALUATOR_MODEL ?? "anthropic/claude-sonnet-5";
+  process.env.REALSESSIONS_DEFENSE_EVALUATOR_MODEL ?? process.env.REALSESSIONS_MODEL ?? "anthropic/claude-sonnet-5";
 
 /**
  * The jury's deliberation and record for a thesis defence.
