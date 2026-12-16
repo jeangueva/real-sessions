@@ -20,7 +20,7 @@ export { GeminiProvider } from "./gemini.js";
 export { OpenAICompatibleProvider } from "./openai-compatible.js";
 export type { OpenAICompatibleConfig } from "./openai-compatible.js";
 
-export type Vendor = "anthropic" | "gemini" | "qwen" | "openrouter";
+export type Vendor = "anthropic" | "gemini" | "qwen" | "openrouter" | "groq";
 
 /** Vendors reached through the OpenAI wire format. */
 const OPENAI_COMPATIBLE: Record<
@@ -37,7 +37,19 @@ const OPENAI_COMPATIBLE: Record<
     envKeys: ["OPENROUTER_API_KEY"],
     label: "OpenRouter",
   },
+  groq: {
+    baseURL: "https://api.groq.com/openai/v1",
+    envKeys: ["GROQ_API_KEY"],
+    label: "Groq",
+  },
 };
+
+/**
+ * Groq's own ids also carry a slash (`openai/gpt-oss-120b`), so they would read
+ * as OpenRouter ids. They are written `groq:openai/gpt-oss-120b` here, and the
+ * prefix is dropped before the request leaves.
+ */
+export const GROQ_PREFIX = "groq:";
 
 /** Providers are stateless per key, so one instance each is enough. */
 const cache = new Map<Vendor, ModelProvider>();
@@ -50,13 +62,14 @@ const cache = new Map<Vendor, ModelProvider>();
  * is how they're told apart from a vendor's own id.
  */
 export function vendorFor(model: string): Vendor {
+  if (model.startsWith(GROQ_PREFIX)) return "groq";
   if (model.includes("/")) return "openrouter";
   if (model.startsWith("gemini-")) return "gemini";
   if (model.startsWith("claude-")) return "anthropic";
   if (model.startsWith("qwen")) return "qwen";
   throw new Error(
     `Unknown model "${model}". Expected "claude-*", "gemini-*", "qwen*", ` +
-      `or an OpenRouter "vendor/model" id.`,
+      `an OpenRouter "vendor/model" id, or a Groq "groq:model" id.`,
   );
 }
 
@@ -85,6 +98,7 @@ function createProvider(vendor: Vendor): ModelProvider {
     );
   }
   const isOpenRouter = vendor === "openrouter";
+  const isGroq = vendor === "groq";
   return new OpenAICompatibleProvider({
     name: vendor,
     baseURL: config.baseURL,
@@ -104,7 +118,8 @@ function createProvider(vendor: Vendor): ModelProvider {
       : {}),
     // Reasoning bills as output and can eat the entire max_tokens budget,
     // leaving empty content. Each vendor spells the off-switch differently.
-    disableThinking: vendor === "openrouter" ? "openrouter" : "dashscope",
+    disableThinking: isOpenRouter ? "openrouter" : isGroq ? "groq" : "dashscope",
+    ...(isGroq ? { modelPrefix: GROQ_PREFIX } : {}),
   });
 }
 

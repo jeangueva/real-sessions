@@ -27,9 +27,14 @@ export interface OpenAICompatibleConfig {
    *   "openrouter" → `reasoning: { enabled: false }`  (the only one that
    *                   actually zeroes reasoning_tokens on OpenRouter)
    *   "dashscope"  → `enable_thinking: false`
+   *   "groq"       → `reasoning_effort` per model family (gpt-oss: "low" with
+   *                   the reasoning left out of the reply; qwen3: "none").
+   *                   Groq rejects fields it does not know, so nothing else.
    *   "both"       → send both; vendors ignore fields they don't know.
    */
-  disableThinking?: false | "openrouter" | "dashscope" | "both";
+  disableThinking?: false | "openrouter" | "dashscope" | "groq" | "both";
+  /** Dropped from the model id before it is sent (Groq's `groq:` marker). */
+  modelPrefix?: string;
   /**
    * Sent on every request. OpenRouter uses `HTTP-Referer` and `X-Title` to
    * attribute traffic and list the app on its leaderboards.
@@ -82,13 +87,15 @@ const REFUSAL_REASONS = new Set(["content_filter"]);
 export class OpenAICompatibleProvider implements ModelProvider {
   readonly name: string;
   private readonly client: OpenAI;
-  private readonly disableThinking: false | "openrouter" | "dashscope" | "both";
+  private readonly disableThinking: false | "openrouter" | "dashscope" | "groq" | "both";
   private readonly supportsModelFallback: boolean;
+  private readonly modelPrefix: string;
 
   constructor(config: OpenAICompatibleConfig) {
     this.name = config.name;
     this.disableThinking = config.disableThinking ?? "both";
     this.supportsModelFallback = config.supportsModelFallback ?? false;
+    this.modelPrefix = config.modelPrefix ?? "";
     this.client = new OpenAI({
       baseURL: config.baseURL,
       apiKey: config.apiKey,
@@ -127,9 +134,22 @@ export class OpenAICompatibleProvider implements ModelProvider {
     };
   }
 
-  private extraBody(): Record<string, unknown> {
+  /** The id the vendor expects: our routing prefix removed. */
+  private wire(model: string): string {
+    return this.modelPrefix && model.startsWith(this.modelPrefix)
+      ? model.slice(this.modelPrefix.length)
+      : model;
+  }
+
+  private extraBody(model: string): Record<string, unknown> {
     const mode = this.disableThinking;
     if (mode === false) return {};
+    if (mode === "groq") {
+      const id = this.wire(model);
+      if (id.includes("gpt-oss")) return { reasoning_effort: "low", include_reasoning: false };
+      if (id.includes("qwen3")) return { reasoning_effort: "none" };
+      return {};
+    }
     return {
       ...(mode === "openrouter" || mode === "both"
         ? { reasoning: { enabled: false } }
@@ -146,13 +166,17 @@ export class OpenAICompatibleProvider implements ModelProvider {
    * without the flag rather than losing the model from a comparison.
    */
   private async withReasoningFallback<T>(
+    model: string,
     attempt: (extra: Record<string, unknown>) => Promise<T>,
   ): Promise<T> {
+    const extra = this.extraBody(model);
     try {
-      return await attempt(this.extraBody());
+      return await attempt(extra);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (!/reasoning is mandatory/i.test(message)) throw error;
+      // Groq names the field it refuses when a model takes no reasoning switch.
+      const refused = /reasoning is mandatory|reasoning_effort|include_reasoning/i.test(message);
+      if (!refused || Object.keys(extra).length === 0) throw error;
       return attempt({});
     }
   }
@@ -177,9 +201,9 @@ export class OpenAICompatibleProvider implements ModelProvider {
     let ttftMs: number | null = null;
 
     if (request.onDelta) {
-      const stream = await this.withReasoningFallback((extra) =>
+      const stream = await this.withReasoningFallback(request.model, (extra) =>
         this.client.chat.completions.create({
-          model: request.model,
+          model: this.wire(request.model),
           messages,
           max_tokens: request.maxTokens,
           stream: true,
@@ -217,9 +241,9 @@ export class OpenAICompatibleProvider implements ModelProvider {
       };
     }
 
-    const response = await this.withReasoningFallback((extra) =>
+    const response = await this.withReasoningFallback(request.model, (extra) =>
       this.client.chat.completions.create({
-        model: request.model,
+        model: this.wire(request.model),
         messages,
         max_tokens: request.maxTokens,
         ...this.routing(request.model, request.fallbacks, request.latencyFirst),
@@ -241,9 +265,9 @@ export class OpenAICompatibleProvider implements ModelProvider {
   async json<T>(request: JsonRequest<T>): Promise<JsonResponse<T>> {
     const started = performance.now();
 
-    const response = await this.withReasoningFallback((extra) =>
+    const response = await this.withReasoningFallback(request.model, (extra) =>
       this.client.chat.completions.create({
-        model: request.model,
+        model: this.wire(request.model),
         messages: [
           systemMessage(request.model, request.system),
           { role: "user", content: request.prompt },
@@ -256,7 +280,9 @@ export class OpenAICompatibleProvider implements ModelProvider {
           type: "json_schema",
           json_schema: {
             name: "evaluation",
-            strict: true,
+            // Groq enforces a schema strictly only on its gpt-oss models and
+            // refuses `strict` on the rest; the parse below still checks it.
+            strict: this.disableThinking !== "groq" || this.wire(request.model).includes("gpt-oss"),
             // zod v4 emits JSON Schema natively.
             schema: z.toJSONSchema(request.schema) as Record<string, unknown>,
           },

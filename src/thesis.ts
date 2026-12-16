@@ -43,7 +43,7 @@ const MAX_ANALYSIS_CHARS = 400_000;
 
 /** Long-context and careful: this runs once per upload, not per turn. */
 export const THESIS_MODEL =
-  process.env.REALSESSIONS_THESIS_MODEL ?? "anthropic/claude-sonnet-5";
+  process.env.REALSESSIONS_THESIS_MODEL ?? process.env.REALSESSIONS_MODEL ?? "anthropic/claude-sonnet-5";
 const THESIS_FALLBACKS = (process.env.REALSESSIONS_THESIS_FALLBACKS ?? "google/gemini-3.5-flash-lite")
   .split(",")
   .map((entry) => entry.trim())
