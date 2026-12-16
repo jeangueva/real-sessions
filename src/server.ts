@@ -226,6 +226,7 @@ import {
   type LtiStore,
 } from "./lti.js";
 import { createB2bLeadStore, readLead, type B2bLeadStore } from "./b2b.js";
+import { fromTrustedProxy } from "./proxy.js";
 import { createConversationResultStore, type ConversationResultStore } from "./training/results.js";
 import {
   createUsageStore,
@@ -5102,6 +5103,13 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
 export const server = createServer((req, res) => {
   securityHeaders(res);
+  // Behind the Cloudflare Worker, only requests that came through it are
+  // served (see proxy.ts). Off unless REALSESSIONS_PROXY_SECRET is set.
+  if (!fromTrustedProxy(req)) {
+    res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ error: "Forbidden." }));
+    return;
+  }
   // Every AI call this request causes is attributed to its feature; the
   // route adds the account and the session as it learns them.
   const usagePath = new URL(req.url ?? "/", "http://localhost").pathname;

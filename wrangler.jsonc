@@ -1,0 +1,33 @@
+// getmockio.com on Cloudflare Workers: the web app as static assets, and
+// /api + /lti forwarded to the Node backend. See DEPLOY-CLOUDFLARE.md.
+//
+//   cd web && npm ci && npm run build && cd ..
+//   npx wrangler deploy
+//
+// Secrets are not kept here: set them once with
+//   npx wrangler secret put PROXY_SECRET
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mockio",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./web/dist",
+    "binding": "ASSETS",
+    // An unknown path is the app's index.html, so deep links open the app.
+    "not_found_handling": "single-page-application",
+    // These reach the Worker (and so the backend) instead of the files.
+    "run_worker_first": ["/api/*", "/lti/*"]
+  },
+  "vars": {
+    // Where the Node backend answers. Fill in after deploying it, e.g.
+    // "https://mockio-api-xxxxxxxx-uc.a.run.app"
+    "BACKEND_URL": "",
+    "CANONICAL_HOST": "www.getmockio.com"
+  },
+  // The domain, once getmockio.com's DNS is on Cloudflare.
+  "routes": [
+    { "pattern": "www.getmockio.com", "custom_domain": true },
+    { "pattern": "getmockio.com", "custom_domain": true }
+  ]
+}

@@ -5,6 +5,11 @@ beside it, and it **refuses to start** without every variable in the required
 table below — each of those failures is silent data loss or a security hole if
 it degrades instead of stopping.
 
+For the free setup (web on Cloudflare Workers, this container on Cloud Run or
+Koyeb, Neon and Upstash) follow [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md).
+Behind the Worker, also set `REALSESSIONS_TRUST_PROXY=1` and
+`REALSESSIONS_PROXY_SECRET` (the same value as the Worker's `PROXY_SECRET`).
+
 ## Required
 
 | Variable | Why it is required rather than optional |
