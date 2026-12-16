@@ -12,6 +12,7 @@
  * never throws into the HTTP server or takes the process down.
  */
 import { recordTranscription } from "../usage.js";
+import { fromTrustedProxy } from "../proxy.js";
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import type { IncomingMessage } from "node:http";
 import type { Server } from "node:http";
@@ -100,6 +101,13 @@ export function attachVoiceGateway(server: Server, deps: GatewayDeps): WebSocket
     if (url.pathname !== "/api/voice") {
       // Not ours. Destroy rather than ignore: leaving it hanging keeps a
       // half-open connection until the client gives up.
+      socket.destroy();
+      return;
+    }
+
+    // The same gate as every HTTP request: through the Worker, when required.
+    if (!fromTrustedProxy(req)) {
+      socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
       socket.destroy();
       return;
     }

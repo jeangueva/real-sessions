@@ -1,0 +1,142 @@
+# Despliegue gratis: Cloudflare + contenedor + Neon + Upstash
+
+Mockio corre en cuatro piezas, todas en planes gratuitos:
+
+| Pieza | Dónde | Qué hace |
+| --- | --- | --- |
+| Web y dominio | Cloudflare Workers (`wrangler.jsonc`) | Sirve `web/dist` y reenvía `/api` y `/lti` al backend |
+| Backend Node | Google Cloud Run (o Koyeb) con el `Dockerfile` | API, voz por WebSocket, IA |
+| Base de datos | Neon (Postgres) | Progreso, cuentas, costos de IA |
+| Caché | Upstash (Redis) | Conversaciones en curso y límites de uso |
+
+El navegador solo ve `www.getmockio.com`: cookies y WebSocket funcionan como antes
+porque todo es el mismo origen. El Worker firma cada petición con un secreto
+compartido, y el backend rechaza (403) cualquier petición que no lo traiga, así
+nadie puede saltarse el Worker ni falsificar su IP.
+
+Los pasos van en orden. Cada uno dice qué copiar para el siguiente.
+
+## 1. Base de datos en Neon
+
+1. Crea una cuenta en neon.tech y un proyecto (región: `AWS US East` está bien).
+2. Copia la cadena de conexión **pooled** (`postgresql://…-pooler…/neondb?sslmode=require`).
+   Esa es tu `DATABASE_URL`.
+3. Si todavía puedes entrar a la base de Render, pasa los datos:
+
+   ```bash
+   pg_dump --no-owner --no-acl -Fc "URL_EXTERNA_DE_RENDER" -f mockio.dump
+   ```
+
+   ```bash
+   pg_restore --no-owner --no-acl -d "DATABASE_URL_DE_NEON" mockio.dump
+   ```
+
+   Si Render ya no deja entrar, no pasa nada: el backend crea las tablas solo al
+   arrancar. Se pierden las cuentas y el progreso anteriores.
+
+Límite gratis: 0.5 GB y la base se duerme tras 5 minutos sin uso (despierta en ~1 s).
+
+## 2. Redis en Upstash
+
+1. Crea una cuenta en upstash.com y una base Redis (misma región).
+2. Copia la URL que empieza con `rediss://` (con dos s, es la cifrada).
+   Esa es tu `REDIS_URL`.
+
+Límite gratis: 500 000 comandos al mes, de sobra para empezar.
+
+## 3. Backend en Google Cloud Run
+
+Cloud Run cobra solo por uso y el nivel gratis cubre unos 2 millones de
+peticiones al mes. Pide tarjeta para crear la cuenta, pero no cobra si no pasas
+el límite. Pon una alerta de presupuesto de 1 USD en Facturación para estar tranquilo.
+
+1. Instala `gcloud`, entra con `gcloud auth login` y crea un proyecto.
+2. Genera dos secretos y guárdalos:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+   Uno para `REALSESSIONS_SESSION_SECRET` (si ya tenías uno en Render, usa el
+   mismo para no cerrar la sesión de nadie) y otro para `REALSESSIONS_PROXY_SECRET`.
+3. Desde la raíz del repo:
+
+   ```bash
+   gcloud run deploy mockio-api --source . --region us-east1 --allow-unauthenticated --port 8787 --min-instances 0 --max-instances 2 --memory 512Mi --timeout 3600 --session-affinity
+   ```
+
+4. En la consola de Cloud Run → `mockio-api` → **Editar y desplegar nueva revisión**
+   → Variables, pon las mismas que tenías en Render más estas:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `NODE_ENV` | `production` |
+   | `DATABASE_URL` | la de Neon |
+   | `REDIS_URL` | la de Upstash |
+   | `REALSESSIONS_SITE_URL` | `https://www.getmockio.com` |
+   | `REALSESSIONS_TRUST_PROXY` | `1` |
+   | `REALSESSIONS_PROXY_SECRET` | el secreto del paso 2 |
+   | `REALSESSIONS_SESSION_SECRET` | el secreto del paso 2 |
+   | `OPENROUTER_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `DEEPGRAM_API_KEY`, `REALSESSIONS_SUPPORT_URL`… | las de Render |
+
+5. Copia la URL que te da (`https://mockio-api-xxxx.a.run.app`). Esa es tu `BACKEND_URL`.
+   Si la abres directo debe responder `{"error":"Forbidden."}`: así sabes que el
+   secreto está funcionando.
+
+**Alternativa sin tarjeta: Koyeb.** Crea un servicio desde este repo de GitHub
+con el `Dockerfile`, puerto `8787`, instancia `Free`, las mismas variables, y usa
+su URL `https://….koyeb.app` como `BACKEND_URL`. La instancia gratis se duerme
+tras una hora sin tráfico.
+
+**Primera visita del día:** con `min-instances 0` el backend se apaga cuando no
+hay nadie y la primera petición tarda unos segundos en despertarlo.
+
+## 4. Web en Cloudflare Workers
+
+1. El dominio `getmockio.com` debe estar en Cloudflare (Añadir sitio → cambiar los
+   nameservers donde lo compraste). Borra los registros DNS viejos de `www` y del
+   dominio raíz que apuntaban a Render.
+2. Desde la raíz del repo:
+
+   ```bash
+   cd web && npm ci && npm run build && cd ..
+   ```
+
+   ```bash
+   npx wrangler login
+   ```
+
+   ```bash
+   npx wrangler secret put PROXY_SECRET
+   ```
+
+   (pega el mismo valor que `REALSESSIONS_PROXY_SECRET`)
+
+3. En `wrangler.jsonc` pon tu URL en `"BACKEND_URL"` y despliega:
+
+   ```bash
+   npx wrangler deploy
+   ```
+
+   Wrangler conecta `www.getmockio.com` y `getmockio.com` al Worker y crea el
+   certificado. El dominio sin `www` redirige a `www`.
+
+Límite gratis: 100 000 peticiones al día. Los archivos estáticos no cuentan.
+
+## 5. Comprobar
+
+- `https://www.getmockio.com` carga la app.
+- `https://www.getmockio.com/api/voice/config` responde JSON.
+- Inicia sesión, haz un ensayo de voz y revisa que aparezca en «Mis sesiones».
+- En el admin, «Costos de IA» muestra el ensayo.
+
+## 6. El panel de admin
+
+`mockio-admin` puede quedarse en Render (es gratis) apuntando a Neon: cambia su
+`DATABASE_URL`. Si usa el rol `mockio_admin`, créalo en Neon y vuelve a darle
+permisos, incluido `GRANT SELECT ON ai_usage TO mockio_admin;`.
+
+## Actualizar después
+
+- Cambios del backend: repite el `gcloud run deploy` del paso 3 (las variables se conservan).
+- Cambios de la web: repite el build y `npx wrangler deploy` del paso 4.
