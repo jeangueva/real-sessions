@@ -54,24 +54,18 @@ const SAMPLE_CATALOGUE = {
 };
 
 describe("PublicLanding", () => {
-  it("communicates Education, Professional, 100% free access and voluntary support options", async () => {
-    stubApi({ "/api/support": { url: "https://ko-fi.com/mockio" } });
+  it("opens on the rehearsal box and keeps what was typed for after sign-in", async () => {
     renderScreen(<PublicLanding />, "/");
 
-    expect(screen.getByRole("heading", { name: "Education" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Professional" })).toBeInTheDocument();
-    expect(screen.getByText(/HardTalk Tech · Stakeholder Lab/i)).toBeInTheDocument();
-    expect(screen.getByText(/HardTalk Latam & NA/i)).toBeInTheDocument();
-    expect(screen.getByText(/Product & design intuition with reality feedback/i)).toBeInTheDocument();
-    expect(screen.getByText(/100% free to practice\. Optional to support\./i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What do you want to rehearse?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Popular" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Thesis defence/i })).toBeInTheDocument();
 
-    for (const amount of ["$1", "$2", "$5", "$8", "$10", "Custom"]) {
-      expect(screen.getByRole("button", { name: amount })).toBeInTheDocument();
-    }
-    expect(await screen.findByRole("link", { name: /Open support page/i })).toHaveAttribute(
-      "href",
-      "https://ko-fi.com/mockio",
-    );
+    fireEvent.change(screen.getByRole("textbox", { name: "What do you want to rehearse?" }), {
+      target: { value: "Negotiate my first salary" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(sessionStorage.getItem("mockio:pending-ask")).toBe("Negotiate my first salary");
   });
 });
 
