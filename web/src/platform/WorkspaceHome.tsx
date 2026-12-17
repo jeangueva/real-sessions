@@ -6,6 +6,7 @@ import { ApiError, fetchThesis, uploadThesis } from "@/lib/api";
 import { launch, launchOf, type Language, type Launch, type LaunchSettings, type Plan } from "@/lib/launch";
 import { isThesisSection, thesisPath, type Space } from "@/lib/spaces";
 import { useHomeCatalogue, type HomeCatalogue } from "./useHomeCatalogue";
+import { takePendingAsk } from "@/lib/pending-ask";
 
 /**
  * Mockio's one entry point.
@@ -241,6 +242,18 @@ export function WorkspaceHome(_props: { space: Space }) {
       setStatus({ phase: "error", message: error instanceof Error ? error.message : copy.failed });
     }
   };
+
+  // Typed on the public home before signing in: prepared on arrival.
+  const pendingTaken = useRef(false);
+  useEffect(() => {
+    if (pendingTaken.current) return;
+    pendingTaken.current = true;
+    const pending = takePendingAsk();
+    if (!pending) return;
+    setText(pending);
+    void prepare(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const busy = status.phase === "busy";
 
