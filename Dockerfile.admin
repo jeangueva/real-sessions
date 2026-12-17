@@ -1,0 +1,28 @@
+# Mockio admin panel — its own image.
+#
+# The main Dockerfile ships only src/ and the built web app, so a platform
+# that builds every service from the repository's Dockerfile (Railway does)
+# starts the admin without admin/ in it. On Railway, point the mockio-admin
+# service here with the variable RAILWAY_DOCKERFILE_PATH=Dockerfile.admin.
+#
+# The design-system documentation under /ds/ is not built here; the admin
+# says so on that page and everything else works.
+FROM node:22-alpine
+
+RUN apk add --no-cache dumb-init
+
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY package.json package-lock.json ./
+# tsx, which runs the server, is a dev dependency.
+RUN npm ci --include=dev && npm cache clean --force
+
+COPY src/ ./src/
+COPY admin/ ./admin/
+
+USER node
+
+EXPOSE 8790
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["./node_modules/.bin/tsx", "admin/server.ts"]

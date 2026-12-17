@@ -22,7 +22,7 @@
   "vars": {
     // Where the Node backend answers. Fill in after deploying it, e.g.
     // "https://mockio-api-xxxxxxxx-uc.a.run.app"
-    "BACKEND_URL": "",
+    "BACKEND_URL": "https://mockio-166481518.us-east4.run.app",
     "CANONICAL_HOST": "www.getmockio.com"
   },
   // The domain, once getmockio.com's DNS is on Cloudflare.
