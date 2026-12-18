@@ -6,6 +6,7 @@ import { ApiError, fetchThesis, uploadThesis } from "@/lib/api";
 import { launch, launchOf, type Language, type Launch, type LaunchSettings, type Plan } from "@/lib/launch";
 import { isThesisSection, thesisPath, type Space } from "@/lib/spaces";
 import { useHomeCatalogue, type HomeCatalogue } from "./useHomeCatalogue";
+import { HeroVideo } from "@/design-system";
 import { takePendingAsk } from "@/lib/pending-ask";
 
 /**
@@ -174,6 +175,9 @@ const COPY = {
 
 type Copy = (typeof COPY)["es"];
 
+const HERO_VIDEO = import.meta.env.VITE_HERO_VIDEO ?? "/hero-2.mp4";
+const HERO_POSTER = "/hero-2.jpg";
+
 /** Mocki's forms, one per voice, so a jury of three is three faces. */
 const AVATARS = ["/avatars/level-4.png", "/avatars/level-3.png", "/avatars/level-5.png"];
 
@@ -259,9 +263,15 @@ export function WorkspaceHome(_props: { space: Space }) {
 
   return (
     <main className="pb-16">
-      <section className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-10 sm:px-6 sm:pt-16">
+      {/* The same footage as the public home, behind the box, so signing in
+          feels like walking further into one room rather than into another. */}
+      <div className="relative isolate overflow-hidden">
+        <HeroVideo bare focus="object-[50%_20%] md:object-[65%_15%]" src={HERO_VIDEO} poster={HERO_POSTER} />
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 bg-black/60" />
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-surface-deep" />
+      <section className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center px-4 pb-14 pt-10 sm:px-6 sm:pt-16">
         <img src="/avatars/level-4.png" alt="" className="h-20 w-20 object-contain sm:h-24 sm:w-24" />
-        <h1 className="mt-3 text-balance text-center text-3xl font-semibold tracking-[-0.03em] text-cream-bright sm:text-4xl">
+        <h1 className="mt-3 text-balance text-center text-3xl font-semibold tracking-[-0.03em] text-white sm:text-4xl">
           {copy.title}
         </h1>
 
@@ -385,6 +395,7 @@ export function WorkspaceHome(_props: { space: Space }) {
           )}
         </div>
       </section>
+      </div>
 
       <PopularRow copy={copy} catalogue={catalogue} language={language} onStart={(target) => launch(navigate, target)} />
     </main>
@@ -589,7 +600,7 @@ function PopularRow({
   };
 
   return (
-    <section aria-labelledby="popular-heading" className="group/row relative mt-14">
+    <section aria-labelledby="popular-heading" className="group/row relative mt-4">
       <h2 id="popular-heading" className="mx-auto mb-3 w-full max-w-[110rem] px-4 text-lg font-semibold text-cream-bright sm:px-6 sm:text-xl lg:px-10">
         {copy.popular}
       </h2>
