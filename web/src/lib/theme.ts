@@ -17,15 +17,14 @@ export type Theme = "dark" | "light";
 export const THEME_KEY = "realsessions.theme";
 
 /**
- * Reads the stored choice. Nothing stored means light.
+ * Reads the stored choice. Nothing stored means dark.
  *
- * It used to mean "follow the system", which on most laptops after dark meant
- * black — and the product is designed in light now: warm paper, the room you
- * rehearse in with the lights on. Following the machine is still on offer,
- * but as something a person picks, so it is stored like the other two.
+ * The public home is footage on black, and the app it opens onto should feel
+ * like the same room. Light and following the machine are still on offer, as
+ * something a person picks, so they are stored and this default is not.
  */
 export function storedChoice(raw: string | null): ThemeChoice {
-  return raw === "dark" || raw === "light" || raw === "system" ? raw : "light";
+  return raw === "dark" || raw === "light" || raw === "system" ? raw : "dark";
 }
 
 /** What a choice actually renders as, given what the machine prefers. */
@@ -39,13 +38,13 @@ export function readChoice(): ThemeChoice {
     return storedChoice(localStorage.getItem(THEME_KEY));
   } catch {
     // Private windows and blocked site data both throw here.
-    return "light";
+    return "dark";
   }
 }
 
 export function saveChoice(choice: ThemeChoice): void {
   try {
-    if (choice === "light") localStorage.removeItem(THEME_KEY);
+    if (choice === "dark") localStorage.removeItem(THEME_KEY);
     else localStorage.setItem(THEME_KEY, choice);
   } catch {
     // The theme still applies for this visit; it just will not be remembered.

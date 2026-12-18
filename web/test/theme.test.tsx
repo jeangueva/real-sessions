@@ -20,12 +20,12 @@ describe("storedChoice", () => {
     expect(storedChoice("system")).toBe("system");
   });
 
-  it("treats nothing, and anything unrecognised, as the product's own light", () => {
+  it("treats nothing, and anything unrecognised, as the product's own dark", () => {
     // A stale value from an older build must not leave someone stuck in a
     // theme with no way to name what they are in.
-    expect(storedChoice(null)).toBe("light");
-    expect(storedChoice("")).toBe("light");
-    expect(storedChoice("solarized")).toBe("light");
+    expect(storedChoice(null)).toBe("dark");
+    expect(storedChoice("")).toBe("dark");
+    expect(storedChoice("solarized")).toBe("dark");
   });
 });
 
