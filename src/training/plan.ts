@@ -98,9 +98,12 @@ Do not give legal, financial, medical or therapeutic advice.`,
       prompt: JSON.stringify({ request: text }),
     });
     const result = PlanSchema.safeParse(response.value);
-    if (response.refused || !result.success) throw new Error();
+    if (response.refused) throw new Error('the model refused the request');
+    if (!result.success) throw new Error(`the model's plan did not match the schema: ${result.error.message}`);
     plan = result.data;
-  } catch {
+  } catch (error) {
+    // The learner sees one line; whoever runs the server needs the cause.
+    console.error(`[mockio] plan failed (${EVALUATOR_MODEL}):`, error instanceof Error ? error.message : error);
     throw new TrainingError(502, 'Mockio could not prepare that rehearsal. Please retry.');
   }
   if (!plan.allowed || !plan.kind || !plan.title) throw new TrainingError(422, REFUSED[uiLanguage]);
