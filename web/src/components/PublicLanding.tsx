@@ -39,11 +39,6 @@ const COPY = {
         ["Ensaya en voz alta", "Mocki hace de jurado, entrevistador o tu jefa."],
         ["Mejora", "Recibe un feedback corto y vuelve a intentarlo."],
       ],
-      whoTitle: "Para quién",
-      who: [
-        ["Estudiantes", "Sustenta tu tesis ante un jurado de tres que la leyó completa."],
-        ["Profesionales", "Entrevistas, feedback difícil y conversaciones que no quieres improvisar."],
-      ],
       trustTitle: "Gratis y privado",
       trust: ["Todo abierto, sin límites semanales.", "Tus ensayos son tuyos; los borras con un clic.", "No entrenamos modelos con tus datos."],
       instTitle: "¿Universidad o instituto?",
@@ -78,11 +73,6 @@ const COPY = {
         ["Say it", "Describe the situation or pick a scenario."],
         ["Rehearse out loud", "Mocki plays the jury, the interviewer or your manager."],
         ["Improve", "Get short feedback and try again."],
-      ],
-      whoTitle: "Who it's for",
-      who: [
-        ["Students", "Defend your thesis before a jury of three that read all of it."],
-        ["Professionals", "Interviews, hard feedback and conversations you'd rather not improvise."],
       ],
       trustTitle: "Free and private",
       trust: ["Everything open, no weekly limits.", "Your rehearsals are yours; delete them in one click.", "We don't train models on your data."],
@@ -119,11 +109,6 @@ const COPY = {
         ["Ensaie em voz alta", "O Mocki faz a banca, o entrevistador ou sua chefe."],
         ["Melhore", "Receba um feedback curto e tente de novo."],
       ],
-      whoTitle: "Para quem",
-      who: [
-        ["Estudantes", "Defenda seu trabalho diante de uma banca de três que o leu inteiro."],
-        ["Profissionais", "Entrevistas, feedback difícil e conversas que você não quer improvisar."],
-      ],
       trustTitle: "Grátis e privado",
       trust: ["Tudo aberto, sem limites semanais.", "Seus ensaios são seus; apague com um clique.", "Não treinamos modelos com seus dados."],
       instTitle: "Universidade ou instituto?",
@@ -158,11 +143,6 @@ const COPY = {
         ["Racontez", "Décrivez la situation ou choisissez un scénario."],
         ["Répétez à voix haute", "Mocki joue le jury, le recruteur ou votre manager."],
         ["Progressez", "Un retour court, puis un nouvel essai."],
-      ],
-      whoTitle: "Pour qui",
-      who: [
-        ["Étudiants", "Soutenez votre mémoire devant un jury de trois qui l'a lu en entier."],
-        ["Professionnels", "Entretiens, retours difficiles et conversations à ne pas improviser."],
       ],
       trustTitle: "Gratuit et privé",
       trust: ["Tout est ouvert, sans limite hebdomadaire.", "Vos répétitions vous appartiennent ; supprimez-les en un clic.", "Nous n'entraînons pas de modèles avec vos données."],
@@ -318,7 +298,7 @@ type More = (typeof COPY)["es"]["more"];
 
 /**
  * Everything else the old landing said, cut to a line each: how it works,
- * who it is for, why it can be trusted, and the two ways to go further.
+ * why it can be trusted, and the two ways to go further.
  * Nothing here asks to be read before the box above can be used.
  */
 function More({ m }: { m: More }) {
@@ -338,20 +318,6 @@ function More({ m }: { m: More }) {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section aria-labelledby="who-heading" className="border-t border-white/10 py-16">
-        <h2 id="who-heading" className={title}>
-          {m.whoTitle}
-        </h2>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-          {m.who.map(([name, body]) => (
-            <li key={name} className="rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
-              <p className="text-lg font-semibold">{name}</p>
-              <p className="mt-1 text-sm text-white/65">{body}</p>
-            </li>
-          ))}
-        </ul>
       </section>
 
       <section aria-labelledby="trust-heading" className="border-t border-white/10 py-16">
