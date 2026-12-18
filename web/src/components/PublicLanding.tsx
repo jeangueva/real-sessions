@@ -298,7 +298,7 @@ type More = (typeof COPY)["es"]["more"];
 
 /**
  * Everything else the old landing said, cut to a line each: how it works,
- * who it is for, why it can be trusted, and the two ways to go further.
+ * why it can be trusted, and the two ways to go further.
  * Nothing here asks to be read before the box above can be used.
  */
 function More({ m }: { m: More }) {
