@@ -5091,7 +5091,10 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   if (req.method === "PUT" && path === "/api/preferences") {
     const body = await readJson(req);
-    const preferences = readPreferences(body);
+    // Merged over what is stored, so a screen that knows only some fields
+    // (Settings, the sign-up questions) cannot wipe the others.
+    const existing = await USERS.getPreferences(identity.id);
+    const preferences = readPreferences({ ...existing, ...body });
     await USERS.setPreferences(identity.id, preferences);
     // Echo what was stored, so the client sees any clamping that happened.
     json(res, 200, { preferences });

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { stubApi } from "./support/render";
 import { WorkspaceHome } from "@/platform/WorkspaceHome";
@@ -29,8 +29,9 @@ function Where() {
   return <p data-testid="where">{location.pathname + location.search + JSON.stringify(location.state ?? null)}</p>;
 }
 
-function renderHome(plan?: unknown, thesis: unknown = null) {
+function renderHome(plan?: unknown, thesis: unknown = null, preferences: unknown = { onboarded: true }) {
   stubApi({
+    "/api/preferences": { preferences },
     "/api/training/catalogue": CATALOGUE,
     "/api/catalogue": { roles: [{ id: "pm", label: "Product Manager", focus: "discovery" }], companies: [] },
     "/api/thesis": { thesis },
@@ -52,13 +53,52 @@ describe("workspace home", () => {
     expect(screen.getByRole("heading", { name: "What do you want to rehearse?" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "What do you want to rehearse?" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Popular scenarios" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /Say no to a founder/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Thesis defence rehearsal/ })).toBeInTheDocument();
+    expect((await screen.findAllByRole("button", { name: /Say no to a founder/ })).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /Thesis defence rehearsal/ }).length).toBeGreaterThan(0);
+  });
+
+  it("groups the catalogue into rows by kind", async () => {
+    renderHome();
+    expect(await screen.findByRole("heading", { name: "Academic scenarios" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Work scenarios" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Personal and family" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "For you" })).not.toBeInTheDocument();
+  });
+
+  it("adds rows for the learner's role, degree and favourites", async () => {
+    renderHome(undefined, null, { onboarded: true, defaultRole: "Data analyst", career: "Economics", favourites: ["personal:money"], practiceLanguage: "de" });
+    expect(await screen.findByRole("heading", { name: "Interviews for Data analyst" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "For Economics students" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "For you" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Data analyst/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent('"role":"Data analyst"');
+    expect(screen.getByTestId("where")).toHaveTextContent('"language":"de"');
+  });
+
+  it("asks the sign-up questions once, and every one can be skipped", async () => {
+    renderHome(undefined, null, { onboarded: false });
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Skip all/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const put = vi.mocked(fetch).mock.calls.findLast(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
+    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ onboarded: true });
+  });
+
+  it("saves what was answered in the sign-up questions", async () => {
+    renderHome(undefined, null, { onboarded: false });
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Next" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Deutsch" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Next" }));
+    fireEvent.click(dialog.getByRole("button", { name: /^Academic/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Done" }));
+    const put = vi.mocked(fetch).mock.calls.findLast(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
+    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ practiceLanguage: "de", favourites: ["academic"], onboarded: true });
   });
 
   it("starts a popular scenario with one click", async () => {
     renderHome();
-    fireEvent.click(await screen.findByRole("button", { name: /Say no to a founder/ }));
+    fireEvent.click((await screen.findAllByRole("button", { name: /Say no to a founder/ }))[0]!);
     expect(screen.getByTestId("where")).toHaveTextContent('/app/training/professional?id=founder-no{"autostart":true}');
   });
 

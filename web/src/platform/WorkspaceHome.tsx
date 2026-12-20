@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowUp, ChevronLeft, ChevronRight, FileText, Paperclip, Pencil, Play, SlidersHorizontal, X } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
-import { ApiError, fetchThesis, uploadThesis } from "@/lib/api";
+import { ApiError, fetchPreferences, fetchThesis, uploadThesis, type Preferences } from "@/lib/api";
 import { launch, launchOf, type Language, type Launch, type LaunchSettings, type Plan } from "@/lib/launch";
 import { isThesisSection, thesisPath, type Space } from "@/lib/spaces";
 import { useHomeCatalogue, type HomeCatalogue } from "./useHomeCatalogue";
 import { HeroVideo } from "@/design-system";
 import { takePendingAsk } from "@/lib/pending-ask";
-import { PRACTICE_LANGUAGES } from "@/lib/practice-languages";
+import { PRACTICE_LANGUAGES, isPracticeLanguage } from "@/lib/practice-languages";
+import { TOPIC_CATEGORIES, topicsFor } from "./rehearsal-topics";
+import { Onboarding } from "./Onboarding";
 
 /**
  * Mockio's one entry point.
@@ -50,6 +52,7 @@ const COPY = {
     levels: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
     model: "Modelo",
     tiers: { standard: "Estándar", free: "Gratis (más lento)" },
+    rows: { forYou: "Para ti", academic: "Escenarios académicos", work: "Escenarios de trabajo", personal: "Personales y familiares", role: "Entrevistas para {role}", career: "Para estudiantes de {career}", interviewAt: "Entrevista en {company}", internship: "Prácticas de {career}", internshipSub: "Entrevista para practicante", setCareer: "Dinos tu carrera" },
     cards: {
       defense: ["Ensayo de sustentación", "Tu jurado de tres, con tu tesis"],
       pm: ["Entrevista de Product Manager", "Discovery, prioridades y métricas"],
@@ -87,6 +90,7 @@ const COPY = {
     levels: { easy: "Easy", normal: "Normal", hard: "Hard" },
     model: "Model",
     tiers: { standard: "Standard", free: "Free (slower)" },
+    rows: { forYou: "For you", academic: "Academic scenarios", work: "Work scenarios", personal: "Personal and family", role: "Interviews for {role}", career: "For {career} students", interviewAt: "Interview at {company}", internship: "{career} internship", internshipSub: "Internship interview", setCareer: "Tell us your degree" },
     cards: {
       defense: ["Thesis defence rehearsal", "Your jury of three, with your thesis"],
       pm: ["Product Manager interview", "Discovery, priorities and metrics"],
@@ -124,6 +128,7 @@ const COPY = {
     levels: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
     model: "Modelo",
     tiers: { standard: "Padrão", free: "Grátis (mais lento)" },
+    rows: { forYou: "Para você", academic: "Cenários acadêmicos", work: "Cenários de trabalho", personal: "Pessoais e familiares", role: "Entrevistas para {role}", career: "Para estudantes de {career}", interviewAt: "Entrevista na {company}", internship: "Estágio em {career}", internshipSub: "Entrevista de estágio", setCareer: "Conte seu curso" },
     cards: {
       defense: ["Ensaio de defesa", "Sua banca de três, com seu trabalho"],
       pm: ["Entrevista de Product Manager", "Discovery, prioridades e métricas"],
@@ -161,6 +166,7 @@ const COPY = {
     levels: { easy: "Facile", normal: "Normal", hard: "Difficile" },
     model: "Modèle",
     tiers: { standard: "Standard", free: "Gratuit (plus lent)" },
+    rows: { forYou: "Pour vous", academic: "Scénarios académiques", work: "Scénarios professionnels", personal: "Personnel et familial", role: "Entretiens pour {role}", career: "Pour les étudiants en {career}", interviewAt: "Entretien chez {company}", internship: "Stage en {career}", internshipSub: "Entretien de stage", setCareer: "Indiquez vos études" },
     cards: {
       defense: ["Répétition de soutenance", "Votre jury de trois, avec votre mémoire"],
       pm: ["Entretien de Product Manager", "Discovery, priorités et métriques"],
@@ -200,6 +206,7 @@ export function WorkspaceHome(_props: { space: Space }) {
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status>({ phase: "idle" });
   const [hasThesis, setHasThesis] = useState(false);
+  const [preferences, setPreferences] = useState<Preferences | null>(null);
   const catalogue = useHomeCatalogue();
   const fileRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -208,7 +215,14 @@ export function WorkspaceHome(_props: { space: Space }) {
     fetchThesis()
       .then((result) => setHasThesis(Boolean(result.thesis)))
       .catch(() => undefined);
+    fetchPreferences()
+      .then((result) => setPreferences(result.preferences))
+      .catch(() => undefined);
   }, []);
+
+  const preferred = preferences?.practiceLanguage && isPracticeLanguage(preferences.practiceLanguage) ? preferences.practiceLanguage : undefined;
+  /** The learner's rehearsal language, or the reading one when they chose none. */
+  const practice: Language = preferred ?? language;
 
   // The box grows with what is typed, up to a few lines, like a chat.
   useEffect(() => {
@@ -386,6 +400,8 @@ export function WorkspaceHome(_props: { space: Space }) {
               copy={copy}
               hasThesis={hasThesis}
               freeTier={catalogue.freeTier}
+              readingLanguage={language}
+              preferred={preferred}
               onAttach={() => fileRef.current?.click()}
               onEdit={() => {
                 setStatus({ phase: "idle" });
@@ -398,7 +414,26 @@ export function WorkspaceHome(_props: { space: Space }) {
       </section>
       </div>
 
-      <PopularRow copy={copy} catalogue={catalogue} language={language} onStart={(target) => launch(navigate, target)} />
+      <HomeRows
+        copy={copy}
+        catalogue={catalogue}
+        language={practice}
+        lang={language}
+        preferences={preferences}
+        onPick={(card) => {
+          if ("launch" in card.target) {
+            launch(navigate, card.target.launch, preferred ? { language: preferred } : {});
+            return;
+          }
+          setText(card.target.ask);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          void prepare(card.target.ask);
+        }}
+      />
+
+      {preferences && !preferences.onboarded && (
+        <Onboarding onDone={(changes) => setPreferences({ ...preferences, ...changes })} />
+      )}
     </main>
   );
 }
@@ -413,6 +448,8 @@ function PlanCard({
   copy,
   hasThesis,
   freeTier,
+  readingLanguage,
+  preferred,
   onAttach,
   onEdit,
   onStart,
@@ -421,6 +458,8 @@ function PlanCard({
   copy: Copy;
   hasThesis: boolean;
   freeTier: boolean;
+  readingLanguage: Language;
+  preferred?: Language;
   onAttach: () => void;
   onEdit: () => void;
   onStart: (target: Launch, settings: LaunchSettings) => void;
@@ -431,7 +470,10 @@ function PlanCard({
   const [settings, setSettings] = useState<LaunchSettings>({});
   const avatars = plan.kind === "defense" ? (plan.avatars.length ? plan.avatars : copy.jury) : plan.avatars;
   const blocked = plan.kind === "defense" && !hasThesis;
-  const languageNow: Language = settings.language ?? plan.language ?? "es";
+  // A language the request named wins; one Mockio only guessed from the words
+  // typed gives way to the language the learner chose to rehearse in.
+  const named = plan.language && plan.language !== readingLanguage ? plan.language : undefined;
+  const languageNow: Language = settings.language ?? named ?? preferred ?? plan.language ?? readingLanguage;
   return (
     <div className="rounded-3xl bg-surface-card p-5 shadow-lift sm:p-6">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -472,7 +514,7 @@ function PlanCard({
         </button>
         <button
           type="button"
-          onClick={() => (blocked ? onAttach() : onStart(launchOf(plan), settings))}
+          onClick={() => (blocked ? onAttach() : onStart(launchOf(plan), { ...settings, language: languageNow }))}
           className="focus-ring order-first inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 sm:order-none sm:w-auto text-sm font-semibold text-accent-ink transition-[transform,filter] duration-150 ease-press hover:brightness-105 active:scale-[0.97]"
         >
           {blocked ? <Paperclip className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4 fill-current" aria-hidden />}
@@ -542,67 +584,143 @@ function Choice({
   );
 }
 
-interface PopularCard {
+interface RowCard {
   id: string;
   title: string;
   subtitle: string;
   avatar: string;
-  target: Launch;
+  /** Either a rehearsal that starts on the click, or words typed into the box. */
+  target: { launch: Launch } | { ask: string };
 }
 
+const CARD_AVATARS = ["/avatars/level-1.png", "/avatars/level-2.png", "/avatars/level-3.png", "/avatars/level-4.png", "/avatars/level-5.png", "/avatars/level-6.png"];
+const avatarAt = (i: number) => CARD_AVATARS[i % CARD_AVATARS.length]!;
+const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+
 /**
- * Netflix's row: the rehearsals people start most, each one click from
- * running. Picked by hand until rehearsals are counted. A pick whose scenario
- * the catalogue no longer has is skipped rather than shown without a title.
+ * The rows under the box, Netflix's way: what is popular, then what this
+ * learner said they care about, then the catalogue by kind, then rows built
+ * from their role and their degree. A row with nothing in it is not shown.
  */
-function PopularRow({
+function HomeRows({
   copy,
   catalogue,
   language,
-  onStart,
+  lang,
+  preferences,
+  onPick,
 }: {
   copy: Copy;
   catalogue: HomeCatalogue;
-  language: "es" | "en" | "pt" | "fr";
-  onStart: (target: Launch) => void;
+  language: Language;
+  lang: "es" | "en" | "pt" | "fr";
+  preferences: Preferences | null;
+  onPick: (card: RowCard) => void;
 }) {
-  const track = useRef<HTMLUListElement>(null);
   const scenario = (id: string) => catalogue.scenarios.find((item) => item.id === id);
   const caseItem = catalogue.cases.find((item) => item.id === "case-d");
-  const fromCatalogue = (key: keyof Copy["cards"], id: string, avatar: string): PopularCard | null => {
+  const fromCatalogue = (key: keyof Copy["cards"], id: string, avatar: string): RowCard | null => {
     const item = scenario(id);
     return item
-      ? { id: key, title: item.title, subtitle: copy.cards[key][1] ?? "", avatar, target: { kind: "catalogue", domain: item.domain, id: item.id } }
+      ? { id: key, title: item.title, subtitle: copy.cards[key][1] ?? "", avatar, target: { launch: { kind: "catalogue", domain: item.domain, id: item.id } } }
       : null;
   };
-  const cards: PopularCard[] = [
-    { id: "defense", title: copy.cards.defense[0], subtitle: copy.cards.defense[1], avatar: "/avatars/level-3.png", target: { kind: "defense" } },
-    {
-      id: "pm",
-      title: copy.cards.pm[0],
-      subtitle: copy.cards.pm[1],
-      avatar: "/avatars/level-4.png",
-      target: { kind: "interview", role: "Product Manager", company: "", jobPosting: "", language },
-    },
+  const defenseCard: RowCard = { id: "defense", title: copy.cards.defense[0] ?? "", subtitle: copy.cards.defense[1] ?? "", avatar: "/avatars/level-3.png", target: { launch: { kind: "defense" } } };
+  const interview = (role: string, company = ""): Launch => ({ kind: "interview", role, company, jobPosting: "", language });
+  const popular: RowCard[] = [
+    defenseCard,
+    { id: "pm", title: copy.cards.pm[0] ?? "", subtitle: copy.cards.pm[1] ?? "", avatar: "/avatars/level-4.png", target: { launch: interview("Product Manager") } },
     fromCatalogue("founder", "founder-no", "/avatars/level-5.png"),
     fromCatalogue("exam", "oral-exam-question", "/avatars/level-2.png"),
     fromCatalogue("advisor", "advisor-scope", "/avatars/level-6.png"),
     fromCatalogue("designer", "designer-feedback", "/avatars/level-1.png"),
     fromCatalogue("family", "family-money", "/avatars/level-2.png"),
-    caseItem
-      ? { id: "checkout", title: caseItem.title, subtitle: copy.cards.checkout[1], avatar: "/avatars/level-6.png", target: { kind: "case", id: caseItem.id } }
-      : null,
-  ].filter((card): card is PopularCard => card !== null);
+    caseItem ? { id: "checkout", title: caseItem.title, subtitle: copy.cards.checkout[1], avatar: "/avatars/level-6.png", target: { launch: { kind: "case", id: caseItem.id } } } : null,
+  ].filter((card): card is RowCard => card !== null);
 
+  const ofKind = (match: (item: HomeCatalogue["scenarios"][number]) => boolean): RowCard[] =>
+    catalogue.scenarios.filter(match).map((item, i) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.category,
+      avatar: avatarAt(i + 1),
+      target: { launch: { kind: "catalogue", domain: item.domain, id: item.id } },
+    }));
+
+  const forYou: RowCard[] = topicsFor(preferences?.favourites ?? []).map((topic, i) => ({
+    id: topic.id,
+    title: topic.label[lang],
+    subtitle: topic.ask[lang],
+    avatar: avatarAt(i),
+    target: { ask: topic.ask[lang] },
+  }));
+
+  const role = preferences?.defaultRole?.trim() ?? "";
+  const roleRow: RowCard[] = role
+    ? [
+        { id: "role", title: role, subtitle: copy.kinds.interview, avatar: "/avatars/level-4.png", target: { launch: interview(role) } },
+        ...catalogue.companies.slice(0, 10).map((company, i) => ({
+          id: `role-${company.id}`,
+          title: fill(copy.rows.interviewAt, { company: company.name }),
+          subtitle: role,
+          avatar: avatarAt(i + 2),
+          target: { launch: interview(role, company.name) },
+        })),
+      ]
+    : [];
+
+  const career = preferences?.career?.trim() ?? "";
+  const academicTopics = TOPIC_CATEGORIES.find((category) => category.id === "academic")?.topics ?? [];
+  const careerRow: RowCard[] = career
+    ? [
+        defenseCard,
+        { id: "internship", title: fill(copy.rows.internship, { career }), subtitle: copy.rows.internshipSub, avatar: "/avatars/level-5.png", target: { launch: interview(fill(copy.rows.internship, { career })) } },
+        ...academicTopics
+          .filter((topic) => topic.id !== "academic:thesis")
+          .map((topic, i) => ({
+            id: `career-${topic.id}`,
+            title: topic.label[lang],
+            subtitle: career,
+            avatar: avatarAt(i + 3),
+            target: { ask: `${topic.ask[lang]} (${career})` },
+          })),
+      ]
+    : [];
+
+  const rows: { id: string; title: string; cards: RowCard[] }[] = [
+    { id: "popular", title: copy.popular, cards: popular },
+    { id: "for-you", title: copy.rows.forYou, cards: forYou },
+    { id: "role", title: fill(copy.rows.role, { role }), cards: roleRow },
+    { id: "career", title: fill(copy.rows.career, { career }), cards: careerRow },
+    { id: "academic", title: copy.rows.academic, cards: [defenseCard, ...ofKind((item) => item.domain === "education")] },
+    { id: "work", title: copy.rows.work, cards: [popular[1]!, ...ofKind((item) => item.domain === "professional" && !item.personal)] },
+    { id: "personal", title: copy.rows.personal, cards: ofKind((item) => Boolean(item.personal)) },
+  ];
+
+  return (
+    <>
+      {rows
+        .filter((row) => row.cards.length > 0)
+        .map((row) => (
+          <CardRow key={row.id} id={row.id} title={row.title} cards={row.cards} copy={copy} onPick={onPick} />
+        ))}
+    </>
+  );
+}
+
+/** One horizontal row of cards, with paging buttons on wide screens. */
+function CardRow({ id, title, cards, copy, onPick }: { id: string; title: string; cards: RowCard[]; copy: Copy; onPick: (card: RowCard) => void }) {
+  const track = useRef<HTMLUListElement>(null);
   const page = (direction: 1 | -1) => {
     const el = track.current;
     if (el) el.scrollBy({ left: direction * el.clientWidth * 0.9, behavior: "smooth" });
   };
+  const headingId = `${id}-heading`;
 
   return (
-    <section aria-labelledby="popular-heading" className="group/row relative mt-4">
-      <h2 id="popular-heading" className="mx-auto mb-3 w-full max-w-[110rem] px-4 text-lg font-semibold text-cream-bright sm:px-6 sm:text-xl lg:px-10">
-        {copy.popular}
+    <section aria-labelledby={headingId} className="group/row relative mt-6 first:mt-4">
+      <h2 id={headingId} className="mx-auto mb-3 w-full max-w-[110rem] px-4 text-lg font-semibold text-cream-bright sm:px-6 sm:text-xl lg:px-10">
+        {title}
       </h2>
       <ul
         ref={track}
@@ -612,7 +730,7 @@ function PopularRow({
           <li key={card.id} className="w-[70%] shrink-0 snap-start sm:w-[40%] md:w-[30%] lg:w-[22%] 2xl:w-[18%]">
             <button
               type="button"
-              onClick={() => onStart(card.target)}
+              onClick={() => onPick(card)}
               className="focus-ring group/card flex h-full w-full flex-col overflow-hidden rounded-2xl bg-surface-card text-left shadow-card transition-[transform,box-shadow] duration-200 ease-press hover:-translate-y-1 hover:shadow-lift"
             >
               <span className="relative flex aspect-[16/9] items-end justify-end overflow-hidden bg-accent-soft">
@@ -623,7 +741,7 @@ function PopularRow({
               </span>
               <span className="flex flex-1 flex-col gap-1 p-4">
                 <span className="line-clamp-2 text-sm font-semibold leading-snug text-cream-bright">{card.title}</span>
-                <span className="text-xs text-cream-dim">{card.subtitle}</span>
+                <span className="line-clamp-2 text-xs text-cream-dim">{card.subtitle}</span>
               </span>
             </button>
           </li>

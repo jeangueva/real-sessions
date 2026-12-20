@@ -13,6 +13,7 @@
  */
 import type { RedisClientType } from "redis";
 import { findLevel } from "./levels.js";
+import { PRACTICE_LANGUAGE_IDS } from "./languages.js";
 
 export interface Preferences {
   /**
@@ -39,6 +40,17 @@ export interface Preferences {
    * to write the new answer when someone takes it.
    */
   defaultLevel: string;
+  /** The language new rehearsals start in. Empty means the interface's. */
+  practiceLanguage: string;
+  /** What the learner studies, for the home's row of rehearsals for it. */
+  career: string;
+  /**
+   * Kinds of rehearsal the learner picked at sign-up: a category ("academic")
+   * or one of its topics ("academic:thesis"). Ids only, validated by shape.
+   */
+  favourites: string[];
+  /** Whether the sign-up questions were answered or skipped. */
+  onboarded: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -51,6 +63,10 @@ export const DEFAULT_PREFERENCES: Preferences = {
   interviewLength: 7,
   defaultSector: "",
   defaultMode: "practice",
+  practiceLanguage: "",
+  career: "",
+  favourites: [],
+  onboarded: false,
 };
 
 export interface UserStore {
@@ -185,5 +201,15 @@ export function readPreferences(body: Record<string, unknown>): Preferences {
     // Resolved rather than trusted: an unknown id from a stale client would
     // otherwise be stored and then silently fall back on every future session.
     defaultLevel: findLevel(text("defaultLevel", 8)).id,
+    practiceLanguage: (PRACTICE_LANGUAGE_IDS as readonly string[]).includes(text("practiceLanguage", 4))
+      ? text("practiceLanguage", 4)
+      : "",
+    career: text("career", 80),
+    favourites: Array.isArray(body["favourites"])
+      ? [...new Set((body["favourites"] as unknown[]).filter(
+          (id): id is string => typeof id === "string" && /^[a-z]+(:[a-z-]+)?$/.test(id) && id.length <= 40,
+        ))].slice(0, 16)
+      : [],
+    onboarded: body["onboarded"] === true,
   };
 }
