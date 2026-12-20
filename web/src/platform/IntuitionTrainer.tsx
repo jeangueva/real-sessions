@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CASE_ES, CASE_FR, CASE_PT } from "@/lib/training-copy";
-import { Compass, ExternalLink } from "lucide-react";
-import { Action, Chip, FadeRise, Field, IconTile, InsetPanel, MonoLabel, Notice, Panel, Widget } from "@/design-system";
+import { ExternalLink } from "lucide-react";
+import { Action, Chip, Field, InsetPanel, MonoLabel, Notice, Panel, Widget } from "@/design-system";
 import { useLocale } from "@/hooks/useLocale";
 import { PageBody, PageHeader } from "./AppShell";
 
@@ -39,7 +39,7 @@ interface RevealResponse {
 const COPY = {
   en: {
     title: "Deliberate intuition trainer",
-    intro: "Commit to a product, design or systems decision, state your confidence and write your reasoning before revealing what actually happened in the documented historical case.",
+    intro: "Decide, say how sure you are, and see what really happened.",
     filterLabel: "Decision type",
     filterAll: "All cases",
     prioritization: "Prioritization",
@@ -64,7 +64,7 @@ const COPY = {
   },
   es: {
     title: "Entrenador de intuición",
-    intro: "Compromete tu decisión de priorización, trade-offs o hipótesis, registra tu nivel de confianza y explica tu razonamiento antes de revelar qué ocurrió realmente en el caso histórico documentado.",
+    intro: "Decide, di qué tan seguro estás y mira qué pasó de verdad.",
     filterLabel: "Tipo de criterio",
     filterAll: "Todos los casos",
     prioritization: "Priorización",
@@ -89,7 +89,7 @@ const COPY = {
   },
   pt: {
     title: "Treinador de intuição",
-    intro: "Registre sua decisão de priorização, trade-offs ou hipóteses, defina sua confiança e explique seu raciocínio antes de revelar o que realmente aconteceu no caso histórico documentado.",
+    intro: "Decida, diga o quanto tem certeza e veja o que aconteceu de verdade.",
     filterLabel: "Tipo de decisão",
     filterAll: "Todos os casos",
     prioritization: "Priorização",
@@ -114,7 +114,7 @@ const COPY = {
   },
   fr: {
     title: "Entraîneur d'intuition",
-    intro: "Engagez votre décision de priorisation, de compromis ou d'hypothèse, indiquez votre niveau de confiance et expliquez votre raisonnement avant de révéler ce qui s'est réellement passé dans le cas historique documenté.",
+    intro: "Décidez, dites à quel point vous êtes sûr et voyez ce qui s'est vraiment passé.",
     filterLabel: "Type de décision",
     filterAll: "Tous les cas",
     prioritization: "Priorisation",
@@ -261,82 +261,67 @@ export function IntuitionTrainer() {
             </p>
           </Widget>
         ) : (
-          <div className="grid gap-6 xl:grid-cols-12">
-            {/* Left column: Filter + Case rail */}
-            <div className="space-y-4 xl:col-span-4">
-              <Widget label={copy.filterLabel} className="p-5">
-                <fieldset className="flex flex-wrap gap-2">
-                  <legend className="sr-only">{copy.filterLabel}</legend>
-                  {(
-                    [
-                      ["all", copy.filterAll],
-                      ["prioritization", copy.prioritization],
-                      ["tradeoffs", copy.tradeoffs],
-                      ["hypotheses", copy.hypotheses],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={kindFilter === id}
-                      onClick={() => {
-                        setKindFilter(id);
-                        const nextList = cases.filter((c) => id === "all" || c.kind === id);
-                        if (nextList[0]) selectCase(nextList[0].id);
-                      }}
-                      className="focus-ring rounded-full border border-line bg-surface-base px-3.5 py-1.5 text-sm font-medium text-cream-bright transition-colors hover:border-line-bright aria-pressed:border-accent-border aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </fieldset>
-              </Widget>
+          <div className="grid gap-4 xl:grid-cols-12 xl:gap-6">
+            {/* The cases. A column beside the open one where there is room;
+                on a phone a row that slides, so the case itself is on the
+                first screen rather than under a list of all the others. */}
+            <div className="min-w-0 space-y-3 xl:col-span-4">
+              <fieldset className="-mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+                <legend className="sr-only">{copy.filterLabel}</legend>
+                {(
+                  [
+                    ["all", copy.filterAll],
+                    ["prioritization", copy.prioritization],
+                    ["tradeoffs", copy.tradeoffs],
+                    ["hypotheses", copy.hypotheses],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={kindFilter === id}
+                    onClick={() => {
+                      setKindFilter(id);
+                      const nextList = cases.filter((c) => id === "all" || c.kind === id);
+                      if (nextList[0]) selectCase(nextList[0].id);
+                    }}
+                    className="focus-ring shrink-0 rounded-full bg-surface-card px-3.5 py-2 text-sm font-medium text-cream-dim transition-colors hover:text-cream-bright aria-pressed:bg-cream-bright aria-pressed:text-surface-base"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </fieldset>
 
-              <div className="space-y-2.5">
-                {filteredCases.map((item, idx) => {
+              <ul className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 pt-0.5 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 xl:mx-0 xl:flex-col xl:overflow-visible xl:p-0">
+                {filteredCases.map((item) => {
                   const loc = localizeCase(item);
                   const isSelected = activeCase?.id === item.id;
                   return (
-                    <FadeRise key={item.id} delay={idx * 0.03}>
+                    <li key={item.id} className="w-[62%] shrink-0 snap-start sm:w-[34%] xl:w-auto">
                       <button
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => selectCase(item.id)}
-                        className={`focus-ring flex w-full flex-col justify-between rounded-[1.25rem] border p-4 text-left transition-all ${
+                        className={`focus-ring flex h-full w-full flex-col gap-1 rounded-2xl border px-4 py-3 text-left transition-colors ${
                           isSelected
                             ? "border-accent-border bg-surface-lift shadow-card"
                             : "border-line bg-surface-card hover:border-line-bright hover:bg-surface-lift"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <MonoLabel>#{String(idx + 1).padStart(2, "0")}</MonoLabel>
-                          {/* The kind as words, not a chip. Six cases in a
-                              narrow column used to carry six peach blocks
-                              for one word each; the word is what the reader
-                              needs and the colour was decoration. */}
-                          <span className="text-xs text-cream-dim">{kindLabel(item.kind)}</span>
-                        </div>
-                        <p className="mt-2 text-sm font-medium tracking-[-0.015em] text-cream-bright">
-                          {loc.title}
-                        </p>
+                        <span className="text-xs text-cream-dim">{kindLabel(item.kind)}</span>
+                        <span className="line-clamp-2 text-sm font-medium leading-snug text-cream-bright">{loc.title}</span>
                       </button>
-                    </FadeRise>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </div>
 
             {/* Right column: Active case decision + Historical reveal */}
             <div className="space-y-6 xl:col-span-8">
               {activeCase && localizedActive && (
-                <Widget
-                  label={`${activeCase.id.toUpperCase()} · ${kindLabel(activeCase.kind)}`}
-                  className="p-6 sm:p-8"
-                >
-                  <div className="flex items-center gap-3">
-                    <IconTile>
-                      <Compass className="h-4 w-4" aria-hidden />
-                    </IconTile>
+                <Widget className="!gap-3 !p-4 sm:!p-6">
+                  <div>
                     <h2 className="text-xl font-medium tracking-[-0.025em] text-cream-bright sm:text-2xl">
                       {localizedActive.title}
                     </h2>
@@ -346,7 +331,7 @@ export function IntuitionTrainer() {
                     {localizedActive.prompt}
                   </p>
 
-                  <fieldset className="mt-5 space-y-2.5" disabled={Boolean(result)}>
+                  <fieldset className="space-y-2" disabled={Boolean(result)}>
                     <legend className="text-sm font-medium text-cream-bright">
                       {copy.optionsLegend}
                     </legend>
@@ -355,7 +340,7 @@ export function IntuitionTrainer() {
                       return (
                         <label
                           key={idx}
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition-colors ${
+                          className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 text-sm transition-colors ${
                             checked
                               ? "border-accent-border bg-accent-soft text-cream-bright"
                               : "border-line bg-surface-base text-cream-bright hover:bg-surface-lift"
@@ -375,7 +360,7 @@ export function IntuitionTrainer() {
                     })}
                   </fieldset>
 
-                  <InsetPanel className="mt-5 p-4">
+                  <InsetPanel className="!py-3">
                     <label
                       htmlFor="confidence-range"
                       className="flex items-center justify-between text-sm font-medium text-cream-bright"
@@ -392,18 +377,18 @@ export function IntuitionTrainer() {
                       disabled={Boolean(result)}
                       value={confidence}
                       onChange={(e) => setConfidence(Number(e.target.value))}
-                      className="mt-3 w-full text-sm"
+                      className="mt-2 w-full text-sm"
                     />
                     {/* No second meter. The slider already shows where the
                         value sits and the label already says what it is; the
                         bar underneath repeated both a third time. */}
                   </InsetPanel>
 
-                  <div className="mt-5">
+                  <div>
                     <Field label={copy.reasoningLabel} htmlFor="intuition-reasoning">
                       <textarea
                         id="intuition-reasoning"
-                        rows={3}
+                        rows={2}
                         maxLength={2000}
                         disabled={Boolean(result)}
                         value={reasoning}
@@ -415,10 +400,11 @@ export function IntuitionTrainer() {
                   </div>
 
                   {!result && (
-                    <div className="mt-5">
+                    <div>
                       <Action
                         type="button"
                         withArrow
+                        className="w-full justify-center sm:w-auto"
                         disabled={choice === null || !reasoning.trim() || submitting}
                         onClick={handleReveal}
                       >

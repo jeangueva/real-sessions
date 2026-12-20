@@ -853,10 +853,17 @@ export const STAGES: Stage[] = [
 const BY_ID = new Map(STAGES.map((stage) => [stage.id, stage]));
 const BY_LABEL = new Map(STAGES.map((stage) => [stage.label.toLowerCase(), stage]));
 
+/**
+ * The rounds for a role typed freely, which is on no list here ("Nurse",
+ * "Data analyst in a hospital"): the ones that need nothing but the job
+ * itself to be asked about.
+ */
+const ANY_ROLE: Stage[] = [SCREEN, BEHAVIORAL, ROLE_CASE, DEEP_DIVE, VALUES, NEGOTIATION];
+
 /** The rounds offered for a role. Falls back to the common set. */
 export function stagesFor(role: string | null | undefined): Stage[] {
   const resolved = findRole(role);
-  if (!resolved) return [BEHAVIORAL, DEEP_DIVE, ...afterTheOffer(null, null)];
+  if (!resolved) return [...ANY_ROLE, ...afterTheOffer(null, null)];
   return [...(BY_ROLE[resolved.id] ?? BY_AREA[resolved.area]), ...afterTheOffer(resolved.id, resolved.area)];
 }
 
@@ -1058,6 +1065,11 @@ export function stageCatalogue(): { roleId: string; stages: PublicStage[] }[] {
     roleId: role.id,
     stages: stagesFor(role.id).map(publicStage),
   }));
+}
+
+/** What the picker offers when the role is not one of the list. */
+export function anyRoleStages(): PublicStage[] {
+  return stagesFor(null).map(publicStage);
 }
 
 /** The phase a stage belongs to; rounds written before phases are "prepare". */

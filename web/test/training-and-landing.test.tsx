@@ -117,7 +117,7 @@ describe("TrainingConversations", () => {
     expect(screen.getByRole("heading", { name: /A family request for money/i })).toBeInTheDocument();
 
     for (const langLabel of ["Español", "English", "Français", "Português"]) {
-      expect(screen.getByRole("button", { name: langLabel })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: langLabel })).toBeInTheDocument();
     }
 
     fireEvent.click(screen.getByRole("button", { name: /Start rehearsal/i }));

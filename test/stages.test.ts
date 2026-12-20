@@ -8,6 +8,7 @@ import {
   findStage,
   resolveStage,
   resolveStages,
+  anyRoleStages,
   stageCatalogue,
   publicStage,
   stagesFor,
@@ -150,6 +151,15 @@ describe("stageCatalogue", () => {
     for (const entry of catalogue) {
       expect(entry.stages.length).toBeGreaterThan(1);
     }
+  });
+});
+
+describe("a role that is on no list", () => {
+  it("still gets a full interview to choose from, and every round it is offered runs", () => {
+    const offered = anyRoleStages();
+    expect(offered.map((entry) => entry.id)).toEqual(expect.arrayContaining(["recruiter-screen", "behavioral", "role-case", "salary-negotiation"]));
+    for (const entry of offered) expect(resolveStages("Nurse", [entry.id])[0]!.id).toBe(entry.id);
+    expect(JSON.stringify(offered)).not.toContain("rubric");
   });
 });
 

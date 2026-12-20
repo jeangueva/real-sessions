@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { History } from "lucide-react";
 import type { ReactNode } from "react";
 import type { SessionSummary } from "@/lib/api";
-import { useT } from "@/hooks/useLocale";
+import { useLocale, useT } from "@/hooks/useLocale";
+import { stageNames } from "@/lib/stage-copy";
 
 /**
  * The last few interviews, as a row you can scroll and press.
@@ -112,6 +113,7 @@ export function RecentSessions({
   action?: ReactNode;
 }) {
   const t = useT();
+  const { locale } = useLocale();
   const setups = recentSetups(sessions);
   if (setups.length === 0) return null;
 
@@ -140,8 +142,8 @@ export function RecentSessions({
                   <span title={latest.role} className="block truncate text-sm font-semibold text-cream-bright">
                     {latest.role}
                   </span>
-                  <span title={`${latest.stage} · ${company}`} className="block truncate text-xs text-cream-dim">
-                    {latest.stage} · {company}
+                  <span title={`${stageNames(locale, latest.stage)} · ${company}`} className="block truncate text-xs text-cream-dim">
+                    {stageNames(locale, latest.stage)} · {company}
                     {times > 1 && <span className="text-cream-faint"> · ×{times}</span>}
                   </span>
                 </span>

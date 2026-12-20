@@ -1,7 +1,6 @@
-import { freeAccessCopy } from "@/lib/free-access-copy";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, FileText, Loader2, Mic, ShieldCheck, Square, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, ChevronDown, FileText, Loader2, Mic, ShieldCheck, Square, Trash2, Upload } from "lucide-react";
 import { Action, Panel, DisclosureMark, PopIn } from "@/design-system";
 import { PageBody, PageHeader } from "./AppShell";
 import {
@@ -136,7 +135,7 @@ export function Thesis() {
         title={thesis ? t(TAB_LABEL[section]) : t("title")}
         meta={thesis ? thesis.analysis.title : t("meta")}
       />
-      <PageBody className={`flex flex-col gap-4 ${thesis ? "!pt-3" : ""} ${thesis && section === "ensayar" ? "!pb-36" : ""}`}>
+      <PageBody className={`flex flex-col gap-4 ${thesis ? "!pt-3" : ""} ${thesis && section === "ensayar" ? "!pb-32 md:!pb-28" : ""}`}>
         {picker}
         {error && (
           <p role="alert" className="rounded-2xl bg-step-soft px-4 py-3 text-sm text-step-text">
@@ -755,12 +754,6 @@ const DIFFICULTY_LABEL = {
   exigente: "diffExigente",
   hostil: "diffHostil",
 } as const;
-const DIFFICULTY_HINT = {
-  calentamiento: "diffCalentamientoHint",
-  estandar: "diffEstandarHint",
-  exigente: "diffExigenteHint",
-  hostil: "diffHostilHint",
-} as const;
 
 /**
  * Where the rehearsal starts: the university, how hard, and which panel.
@@ -961,12 +954,13 @@ export function Rehearse({ thesis, onChange }: { thesis: StoredThesis; onChange:
   }, [arrived?.autostart, canBegin, careerBusy, catalogue, careerError]);
 
   const select =
-    "focus-ring w-full rounded-xl bg-surface-card px-3 py-2.5 text-sm text-cream-bright disabled:opacity-50";
+    "focus-ring w-full rounded-xl bg-surface-lift px-3 py-2.5 text-sm text-cream-bright disabled:opacity-50";
   const label = "flex min-w-0 flex-col gap-1 text-xs font-semibold text-cream-dim";
 
   const formatName = formats.find((entry) => entry.country === country);
   const activeFamily = catalogue?.families.find((entry) => entry.id === (thesis.careerOverride ?? careerRes?.family));
   const panel = full || focus !== "completa";
+  const seats = panel ? (["presidente", "metodologo", "especialista"] as const) : (["presidente"] as const);
   const assignedJury = formatName
     ? withRealJury(withCareerRoles(formatName, activeFamily), panel ? thesis.jury : null)
     : null;
@@ -985,134 +979,110 @@ export function Rehearse({ thesis, onChange }: { thesis: StoredThesis; onChange:
 
   return (
     <>
-      <Panel variant="raised" className="flex flex-col gap-4 p-4 sm:p-5">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold text-cream-bright">{t("nextTitle")}</h2>
-          <p className="text-sm text-cream-dim">{summary}</p>
-        </div>
+      {/* One list, no boxes inside the box: the kind of rehearsal, then one
+          line per thing that can change, each saying what it is set to. The
+          defaults are good enough to press the button on. */}
+      <Panel variant="raised" className="flex flex-col p-4 sm:p-6">
+        <h2 className="text-lg font-semibold text-cream-bright">{t("nextTitle")}</h2>
 
-        <div className="grid items-start gap-5 xl:grid-cols-2">
-        <section aria-label={t("careerJuryLabel")} className="flex min-w-0 flex-col gap-3 rounded-xl border border-line p-3">
-          <label htmlFor="career-jury-select" className="text-sm font-semibold text-cream-bright">{t("careerJuryLabel")}</label>
+        <div role="radiogroup" aria-label={t("panelChoice")} className="mt-4 grid grid-cols-2 rounded-full bg-surface-lift p-1">
+          {([false, true] as const).map((option) => (
+            <button
+              key={String(option)}
+              type="button"
+              role="radio"
+              aria-checked={full === option}
+              onClick={() => setFull(option)}
+              className={`focus-ring rounded-full px-3 py-2 text-sm font-semibold transition-[background-color,color,transform] duration-150 ease-press active:scale-[0.98] ${
+                full === option ? "bg-cream-bright text-surface-base" : "text-cream-dim hover:text-cream-bright"
+              }`}
+            >
+              {t(option ? "fullShort" : "expressShort")}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-xs text-cream-dim">
+          {full ? t("scenarioShape", { minutes: shape.exposition, questions: shape.questions }) : t("scenarioShapeExpress")}
+        </p>
+
+        <div className="mt-3 divide-y divide-line">
+        <label className="flex min-h-12 items-center justify-between gap-4 text-sm font-medium text-cream-bright">
+          {t("level")}
           <select
-            id="career-jury-select"
-            value={thesis.careerOverride ?? ""}
-            disabled={!catalogue || careerBusy}
-            aria-busy={careerBusy}
-            onChange={async (event) => {
-              const next = event.target.value || null;
-              setCareerBusy(true);
-              setCareerError(null);
-              try {
-                const res = await saveCareer(next);
-                onChange(res.thesis);
-                setCareerRes(res.career);
-              } catch (caught) {
-                setCareerError(caught instanceof ApiError ? caught.message : t("error"));
-              } finally {
-                setCareerBusy(false);
-              }
-            }}
-            className="focus-ring w-full min-w-0 rounded-lg bg-surface-lift px-3 py-2 text-sm text-cream-bright disabled:opacity-60"
+            value={difficulty}
+            onChange={(event) => setDifficulty(event.target.value as Difficulty)}
+            className="focus-ring min-w-0 rounded-lg bg-transparent py-1.5 text-end text-sm font-normal text-cream-dim"
           >
-            <option value="">{t("careerJuryAuto", { name: juryDisplayName })}</option>
-            {catalogue?.families.map((family) => <option key={family.id} value={family.id}>{family.name}</option>)}
+            {(Object.keys(DIFFICULTY_LABEL) as Difficulty[]).map((entry) => (
+              <option key={entry} value={entry}>
+                {t(DIFFICULTY_LABEL[entry])}
+              </option>
+            ))}
           </select>
-          {careerError && <p role="alert" className="text-sm text-step-text">{careerError}</p>}
-          <ul className="flex flex-col gap-2" aria-label={t("assignedJury")}>
-            {(panel ? ["presidente", "metodologo", "especialista"] as const : ["presidente"] as const).map((seat) => (
-              <li key={seat} className="flex min-w-0 items-start gap-2 text-sm">
-                <span aria-hidden className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent-text">
-                  {assignedJury?.[seat].name.replace(/^(Dr\.|Dra\.|Mg\.)\s*/, "").slice(0, 1) ?? "·"}
-                </span>
-                <span className="min-w-0">
+        </label>
+
+        {/* Who will be in the room. Their surnames are enough to recognise
+            the panel; choosing another or naming the real ones is inside. */}
+        <details>
+          <summary className="focus-ring flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-lg text-sm font-medium text-cream-bright">
+            <span className="shrink-0">{t("assignedJury")}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-normal text-cream-dim">
+                {assignedJury ? seats.map((seat) => assignedJury[seat].name.replace(/^\S+\.\s*/, "")).join(", ") : t("careerJuryLoading")}
+              </span>
+              <ChevronDown aria-hidden className="disclosure-mark h-4 w-4 shrink-0 text-cream-dim" />
+            </span>
+          </summary>
+          <div className="flex flex-col gap-3 pb-4 pt-1">
+            <select
+              id="career-jury-select"
+              aria-label={t("careerJuryLabel")}
+              value={thesis.careerOverride ?? ""}
+              disabled={!catalogue || careerBusy}
+              aria-busy={careerBusy}
+              onChange={async (event) => {
+                const next = event.target.value || null;
+                setCareerBusy(true);
+                setCareerError(null);
+                try {
+                  const res = await saveCareer(next);
+                  onChange(res.thesis);
+                  setCareerRes(res.career);
+                } catch (caught) {
+                  setCareerError(caught instanceof ApiError ? caught.message : t("error"));
+                } finally {
+                  setCareerBusy(false);
+                }
+              }}
+              className={select}
+            >
+              <option value="">{t("careerJuryAuto", { name: juryDisplayName })}</option>
+              {catalogue?.families.map((family) => <option key={family.id} value={family.id}>{family.name}</option>)}
+            </select>
+            <ul className="flex flex-col gap-2" aria-label={t("assignedJury")}>
+              {seats.map((seat) => (
+                <li key={seat} className="text-sm">
                   <span className="block font-medium text-cream-bright">{assignedJury?.[seat].name ?? t("careerJuryLoading")}</span>
                   <span className="block text-xs text-cream-dim">{assignedJury?.[seat].role ?? t(seat === "presidente" ? "jurySeatPresidente" : seat === "metodologo" ? "jurySeatMetodologo" : "jurySeatEspecialista")}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <RealJuryCard thesis={thesis} onChange={onChange} compact />
-        </section>
-        <div className="flex min-w-0 flex-col gap-4">
-        {/* The two choices that change the rehearsal most, as two big
-            options rather than a row of small ones. */}
-        <div role="radiogroup" aria-label={t("panelChoice")} className="grid gap-2 sm:grid-cols-2">
-          {([false, true] as const).map((option) => {
-            const chosen = full === option;
-            return (
-              <button
-                key={String(option)}
-                type="button"
-                role="radio"
-                aria-checked={chosen}
-                onClick={() => setFull(option)}
-                className={`focus-ring flex flex-col items-start gap-1 rounded-xl px-3 py-2.5 text-left transition-[background-color,box-shadow,transform] duration-150 ease-press active:scale-[0.98] disabled:cursor-not-allowed ${
-                  chosen ? "bg-surface-card shadow-card ring-2 ring-accent" : "bg-surface-lift hover:bg-cream/10"
-                }`}
-              >
-                <span className="flex w-full items-center justify-between gap-2">
-                  <span className="text-base font-semibold text-cream-bright">{t(option ? "fullShort" : "expressShort")}</span>
-                </span>
-                <span className="text-sm text-cream-dim">
-                  {option
-                    ? t("scenarioShape", { minutes: shape.exposition, questions: shape.questions })
-                    : t("scenarioShapeExpress")}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className={label} role="group" aria-label={t("level")}>
-          {t("level")}
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-surface-lift p-1">
-            {(Object.keys(DIFFICULTY_LABEL) as Difficulty[]).map((entry, index) => (
-              <button
-                key={entry}
-                type="button"
-                aria-pressed={difficulty === entry}
-                onClick={() => setDifficulty(entry)}
-                className={`focus-ring flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold transition-[background-color,color,transform] duration-150 ease-press active:scale-[0.97] ${
-                  difficulty === entry ? "bg-surface-card text-cream-bright shadow-card" : "text-cream-dim hover:text-cream"
-                }`}
-              >
-                <span aria-hidden className="flex items-end gap-0.5">
-                  {[0, 1, 2, 3].map((bar) => (
-                    <span
-                      key={bar}
-                      className={`w-1 rounded-sm ${bar <= index ? (index === 3 ? "bg-step" : "bg-grow-text") : "bg-cream-faint/30"}`}
-                      style={{ height: `${6 + bar * 3}px` }}
-                    />
-                  ))}
-                </span>
-                {entry === "calentamiento" ? (
-                  <>
-                    <span className="sm:hidden">{t("diffCalentamientoShort")}</span>
-                    <span className="hidden sm:inline">{t(DIFFICULTY_LABEL[entry])}</span>
-                  </>
-                ) : (
-                  t(DIFFICULTY_LABEL[entry])
-                )}
-              </button>
-            ))}
+                </li>
+              ))}
+            </ul>
+            <RealJuryCard thesis={thesis} onChange={onChange} compact />
           </div>
-          <span className="font-normal text-cream-dim">{t(DIFFICULTY_HINT[difficulty])}</span>
-        </div>
-        </div>
-        </div>
+        </details>
+        {/* Outside the fold: a save that failed has to be seen. */}
+        {careerError && <p role="alert" className="py-2 text-sm text-step-text">{careerError}</p>}
 
-        {/* Everything else, folded: set once, rarely changed. The line under
-            the title says what it is set to, so folding hides nothing. */}
-        <details
-          className="group rounded-2xl bg-surface-lift"
-          open={needsMaterial || undefined}
-        >
-          <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-cream-bright">
-            {t("settingsToggle")}
-            <DisclosureMark label={t("discOpen")} openLabel={t("discClose")} className="bg-surface-card" />
+        {/* Everything else: set once, rarely changed. */}
+        <details open={needsMaterial || undefined}>
+          <summary className="focus-ring flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-lg text-sm font-medium text-cream-bright">
+            <span className="shrink-0">{t("settingsToggle")}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-normal text-cream-dim">{summary}</span>
+              <ChevronDown aria-hidden className="disclosure-mark h-4 w-4 shrink-0 text-cream-dim" />
+            </span>
           </summary>
-          <div className="flex flex-col gap-3 px-4 pb-4">
+          <div className="flex flex-col gap-3 pb-4 pt-1">
             <div className="grid grid-cols-2 gap-3">
               <label className={`${label} col-span-2`}>
                 {t("scenario")}
@@ -1274,14 +1244,14 @@ export function Rehearse({ thesis, onChange }: { thesis: StoredThesis; onChange:
             )}
           </div>
         </details>
+        </div>
 
-        {/* The way in, with what it will spend beside it. On a phone it stays
+        {/* The way in. On a phone it stays
             pinned above the tab bar, so it is never a scroll away. */}
-        <div data-rehearsal-actions className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface-card/95 px-4 py-3 backdrop-blur md:left-[4.5rem] md:bottom-0 md:px-6 md:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:left-60 lg:px-10">
+        <div data-rehearsal-actions className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-30 flex items-center border-t border-line bg-surface-card/95 px-4 py-3 backdrop-blur md:bottom-0 md:px-6 md:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:px-10">
             <Action withArrow onClick={begin} disabled={!canBegin || careerBusy} className="w-full px-5 py-2.5 text-base sm:w-auto">
               {t("rehearse")}
             </Action>
-          <p className="text-sm text-cream-dim">{freeAccessCopy(locale).body}</p>
         </div>
       </Panel>
 
