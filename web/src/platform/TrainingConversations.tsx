@@ -2,8 +2,8 @@ import { PRACTICE_LANGUAGES, isPracticeLanguage, type PracticeLanguageId } from 
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { SCENARIO_ES, SCENARIO_FR, SCENARIO_PT } from "@/lib/training-copy";
-import { Globe2, GraduationCap, Lightbulb, MessagesSquare, RotateCcw, Sparkles, Terminal } from "lucide-react";
-import { Action, Badge, CheckItem, Chip, FadeRise, Field, IconTile, InsetPanel, InterviewerPresence, Meter, MonoLabel, Notice, Panel, Waveform, Widget } from "@/design-system";
+import { Globe2, GraduationCap, Lightbulb, MessagesSquare, RotateCcw, Terminal } from "lucide-react";
+import { Action, CheckItem, Chip, FadeRise, Field, IconTile, InsetPanel, InterviewerPresence, Meter, MonoLabel, Notice, Panel, Waveform, Widget } from "@/design-system";
 import { useLocale } from "@/hooks/useLocale";
 import { PageBody, PageHeader } from "./AppShell";
 
@@ -101,24 +101,18 @@ const CULTURE_PT: Record<CultureItem["id"], { label: string; detail: string }> =
 
 const COPY = {
   en: {
-    eduEyebrow: "Education · Academic simulations",
-    eduTitle: "Academic scenarios and high-stakes conversations",
-    eduIntro: "Rehearse group project conflicts, rubric reviews, advisor scope negotiations and oral exam questions before they happen.",
-    proEyebrow: "Professional · HardTalk Tech & Latam",
-    proTitle: "High-stakes conversations for work and life",
-    proIntro: "Practice stakeholder pushback in tech (saying no to a founder, negotiating engineering scope, giving senior design feedback) and culturally adapted personal conversations across Latin America and North America.",
+    eduTitle: "Academic conversations",
+    eduIntro: "Pick a situation from your studies and rehearse it before it happens.",
+    proTitle: "Conversations at work and in life",
+    proIntro: "Pick the conversation you find hard and rehearse it first.",
     trackLabel: "Focus area",
-    trackAll: "All scenarios",
-    trackTech: "Tech & Stakeholder Lab",
-    trackPersonal: "Personal & Cultural (HardTalk Latam / NA)",
-    scenarioHeading: "1. Choose a scenario",
-    cultureHeading: "2. Cultural context",
-    languageHeading: "3. Rehearsal language",
-    langEs: "Español",
-    langEn: "English",
-    langFr: "Français",
-    langPt: "Português",
-    partnerRole: "AI partner role",
+    trackAll: "All",
+    trackTech: "Work",
+    trackPersonal: "Personal and family",
+    scenarioHeading: "Choose a situation",
+    cultureHeading: "Where it happens",
+    languageHeading: "Language",
+    partnerRole: "You will talk to",
     situation: "Situation",
     goal: "Your objective",
     startBtn: "Start rehearsal",
@@ -151,24 +145,18 @@ const COPY = {
     academicBadge: "Academic",
   },
   es: {
-    eduEyebrow: "Educación · Simulaciones académicas",
-    eduTitle: "Escenarios académicos y conversaciones de estudio",
-    eduIntro: "Ensaya acuerdos en trabajos grupales, revisión de rúbricas con docentes, alcance de tesis con tu asesor y preguntas ambiguas de jurado.",
-    proEyebrow: "Profesional · HardTalk Tech y Conversaciones Difíciles",
-    proTitle: "Conversaciones de alto riesgo en tecnología y vida personal",
-    proIntro: "Entrena conversaciones difíciles del mundo tech (decir que no a un founder, negociar alcance de ingeniería, dar feedback a un diseñador senior, alinear stakeholders con datos incompletos) y situaciones personales adaptadas al contexto cultural de Latinoamérica y Norteamérica.",
+    eduTitle: "Conversaciones académicas",
+    eduIntro: "Elige una situación de tus estudios y ensáyala antes de que pase.",
+    proTitle: "Conversaciones de trabajo y de la vida",
+    proIntro: "Elige la conversación que te cuesta y ensáyala primero.",
     trackLabel: "Área de práctica",
-    trackAll: "Todos los escenarios",
-    trackTech: "Mundo Tech · Stakeholder Lab",
-    trackPersonal: "Personal y familiar · HardTalk Latam / NA",
-    scenarioHeading: "1. Elige un escenario",
-    cultureHeading: "2. Contexto cultural",
-    languageHeading: "3. Idioma de la práctica",
-    langEs: "Español",
-    langEn: "English",
-    langFr: "Français",
-    langPt: "Português",
-    partnerRole: "Rol de la contraparte",
+    trackAll: "Todas",
+    trackTech: "Trabajo",
+    trackPersonal: "Personal y familiar",
+    scenarioHeading: "Elige una situación",
+    cultureHeading: "Dónde ocurre",
+    languageHeading: "Idioma",
+    partnerRole: "Hablarás con",
     situation: "Situación",
     goal: "Tu objetivo",
     startBtn: "Comenzar simulación",
@@ -201,24 +189,18 @@ const COPY = {
     academicBadge: "Académico",
   },
   pt: {
-    eduEyebrow: "Educação · Simulações acadêmicas",
-    eduTitle: "Cenários acadêmicos e conversas de estudo",
-    eduIntro: "Ensaie acordos em trabalhos em grupo, revisão de rubricas, escopo de tese com seu orientador e perguntas de banca.",
-    proEyebrow: "Profissional · HardTalk Tech e Conversas Difíceis",
-    proTitle: "Conversas de alto risco no trabalho e na vida pessoal",
-    proIntro: "Pratique conversas difíceis em tecnologia (dizer não a um fundador, negociar escopo de engenharia, dar feedback a um designer sênior) e situações pessoais com contexto cultural da América Latina e da América do Norte.",
+    eduTitle: "Conversas acadêmicas",
+    eduIntro: "Escolha uma situação dos seus estudos e ensaie antes que aconteça.",
+    proTitle: "Conversas do trabalho e da vida",
+    proIntro: "Escolha a conversa que é difícil para você e ensaie primeiro.",
     trackLabel: "Área de prática",
-    trackAll: "Todos os cenários",
-    trackTech: "Mundo Tech · Stakeholder Lab",
-    trackPersonal: "Pessoal e familiar · HardTalk Latam / NA",
-    scenarioHeading: "1. Escolha um cenário",
-    cultureHeading: "2. Contexto cultural",
-    languageHeading: "3. Idioma da prática",
-    langEs: "Español",
-    langEn: "English",
-    langFr: "Français",
-    langPt: "Português",
-    partnerRole: "Papel da contraparte",
+    trackAll: "Todas",
+    trackTech: "Trabalho",
+    trackPersonal: "Pessoal e familiar",
+    scenarioHeading: "Escolha uma situação",
+    cultureHeading: "Onde acontece",
+    languageHeading: "Idioma",
+    partnerRole: "Você vai falar com",
     situation: "Situação",
     goal: "Seu objetivo",
     startBtn: "Iniciar simulação",
@@ -251,24 +233,18 @@ const COPY = {
     academicBadge: "Acadêmico",
   },
   fr: {
-    eduEyebrow: "Éducation · Simulations académiques",
-    eduTitle: "Scénarios académiques et conversations d'études",
-    eduIntro: "Répétez la gestion des projets de groupe, les revues de grilles d'évaluation, le périmètre de thèse avec votre directeur et les questions de jury.",
-    proEyebrow: "Professionnel · HardTalk Tech & Conversations difficiles",
-    proTitle: "Conversations à fort enjeu au travail et dans la vie personnelle",
-    proIntro: "Entraînez-vous aux conversations difficiles dans la tech (dire non à un fondateur, négocier le périmètre d'ingénierie, donner un retour à un designer senior) et aux situations personnelles adaptées aux contextes culturels d'Amérique latine et d'Amérique du Nord.",
+    eduTitle: "Conversations académiques",
+    eduIntro: "Choisissez une situation de vos études et répétez-la avant qu'elle n'arrive.",
+    proTitle: "Conversations au travail et dans la vie",
+    proIntro: "Choisissez la conversation qui vous coûte et répétez-la d'abord.",
     trackLabel: "Domaine de pratique",
-    trackAll: "Tous les scénarios",
-    trackTech: "Monde Tech · Stakeholder Lab",
-    trackPersonal: "Personnel et familial · HardTalk Latam / NA",
-    scenarioHeading: "1. Choisissez un scénario",
-    cultureHeading: "2. Contexte culturel",
-    languageHeading: "3. Langue de la simulation",
-    langEs: "Español",
-    langEn: "English",
-    langFr: "Français",
-    langPt: "Português",
-    partnerRole: "Rôle de l'interlocuteur IA",
+    trackAll: "Toutes",
+    trackTech: "Travail",
+    trackPersonal: "Personnel et familial",
+    scenarioHeading: "Choisissez une situation",
+    cultureHeading: "Où cela se passe",
+    languageHeading: "Langue",
+    partnerRole: "Vous parlerez avec",
     situation: "Situation",
     goal: "Votre objectif",
     startBtn: "Démarrer la simulation",
@@ -325,7 +301,7 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
   const [scenarios, setScenarios] = useState<ScenarioItem[]>([]);
   const [cultures, setCultures] = useState<CultureItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [track, setTrack] = useState<TrackFilter>("all");
+  const [track, setTrack] = useState<TrackFilter>(params.get("track") === "personal" ? "personal" : "all");
   const [selectedId, setSelectedId] = useState<string>("");
   const [culture, setCulture] = useState<CultureItem["id"]>(domain === "professional" ? "latam" : "neutral");
   // Chosen on the home card's "Adjust", when the learner opened it.
@@ -529,12 +505,6 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
       <PageHeader
         title={domain === "education" ? copy.eduTitle : copy.proTitle}
         meta={domain === "education" ? copy.eduIntro : copy.proIntro}
-        actions={
-          <Badge tone="live">
-            <Sparkles className="h-3 w-3" aria-hidden />
-            {domain === "education" ? copy.eduEyebrow : copy.proEyebrow}
-          </Badge>
-        }
       />
 
       <PageBody className="space-y-6 pt-2">
@@ -547,12 +517,17 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
             </p>
           </Widget>
         ) : !session ? (
-          <div className="grid gap-6 xl:grid-cols-12">
-            {/* Left column: Track filter + Scenario catalogue */}
-            <div className="space-y-5 xl:col-span-8">
-              {domain === "professional" && (
-                <Widget label={copy.trackLabel} className="p-5">
-                  <fieldset className="flex flex-wrap gap-2">
+          <div className="grid gap-5 pb-20 lg:grid-cols-12 lg:gap-6 lg:pb-0">
+            {/* The situations. On a phone each one is its name until it is the
+                chosen one: nine cards with their brief and their counterpart
+                were four screens of reading before the button. */}
+            <section aria-labelledby="scenario-picker-heading" className="min-w-0 space-y-3 lg:col-span-8">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                <h2 id="scenario-picker-heading" className="text-base font-medium text-cream-bright">
+                  {copy.scenarioHeading}
+                </h2>
+                {domain === "professional" && (
+                  <fieldset className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none]">
                     <legend className="sr-only">{copy.trackLabel}</legend>
                     {(
                       [
@@ -572,170 +547,120 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
                           );
                           if (nextList[0]) setSelectedId(nextList[0].id);
                         }}
-                        className="focus-ring rounded-full border border-line bg-surface-base px-4 py-2 text-sm font-medium text-cream-bright transition-colors hover:border-line-bright aria-pressed:border-accent-border aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
+                        className="focus-ring shrink-0 rounded-full bg-surface-card px-3.5 py-2 text-sm font-medium text-cream-dim transition-colors hover:text-cream-bright aria-pressed:bg-cream-bright aria-pressed:text-surface-base"
                       >
                         {label}
                       </button>
                     ))}
                   </fieldset>
-                </Widget>
-              )}
+                )}
+              </div>
 
-              <section aria-labelledby="scenario-picker-heading" className="space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <h2 id="scenario-picker-heading" className="text-base font-medium text-cream-bright">
-                    {copy.scenarioHeading}
-                  </h2>
-                  <MonoLabel>{String(filteredScenarios.length).padStart(2, "0")} SCENARIOS</MonoLabel>
-                </div>
-
-                <div className="grid gap-3 md:grid-cols-2">
-                  {filteredScenarios.map((item, idx) => {
-                    const localized = localizeScenario(item);
-                    const selected = activeScenario?.id === item.id;
-                    const Icon =
-                      item.domain === "education"
-                        ? GraduationCap
-                        : item.personal
-                          ? Globe2
-                          : Terminal;
-                    return (
-                      <FadeRise key={item.id} delay={idx * 0.03}>
-                        <button
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setSelectedId(item.id)}
-                          className={`focus-ring flex h-full w-full flex-col justify-between rounded-[1.25rem] border p-5 text-left transition-all ${
-                            selected
-                              ? "border-accent-border bg-surface-lift shadow-card"
-                              : "border-line bg-surface-card hover:border-line-bright hover:bg-surface-lift"
-                          }`}
-                        >
-                          <div>
-                            {/* The domain badge is gone on purpose. Every card
-                                on this screen carried the same word in the
-                                same place — five chips saying "académico"
-                                where the heading already says it. The icon
-                                stays, next to the title, because it is the
-                                one mark that still separates the tracks. */}
-                            <div className="flex items-center gap-2.5">
-                              <Icon className="h-4 w-4 shrink-0 text-accent-text" aria-hidden />
-                              <h3 className="text-base font-medium tracking-[-0.02em] text-cream-bright">
-                                {localized.title}
-                              </h3>
-                            </div>
-                            <p className="mt-1.5 text-xs leading-relaxed text-cream-dim">
-                              {localized.brief}
-                            </p>
-                          </div>
-
-                          <InsetPanel className="mt-4 px-3 py-2">
-                            <p className="text-xs text-cream-dim">
-                              <span className="font-medium text-cream-bright">{copy.partnerRole}:</span>{" "}
-                              {localized.role}
-                            </p>
-                          </InsetPanel>
-                        </button>
-                      </FadeRise>
-                    );
-                  })}
-                </div>
-              </section>
-            </div>
-
-            {/* Right column: Cultural context + Language + Objective + Start */}
-            <div className="xl:col-span-4">
-              {/* Not sticky. The panel is taller than a laptop screen, and a
-                  sticky panel taller than the viewport pins its top while its
-                  primary button stays out of reach — the reader has to scroll
-                  past the very thing the panel is holding still. */}
-              <Widget
-                label="SETUP · LIVE ROLEPLAY"
-                className="space-y-6 p-6"
-              >
-                <fieldset>
-                  <legend className="text-sm font-medium text-cream-bright">
-                    {copy.cultureHeading}
-                  </legend>
-                  <div className="mt-3 space-y-2">
-                    {cultures.map((cItem) => {
-                      const loc = localizeCulture(cItem);
-                      const checked = culture === cItem.id;
-                      return (
-                        <label
-                          key={cItem.id}
-                          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
-                            checked
-                              ? "border-accent-border bg-accent-soft"
-                              : "border-line bg-surface-base hover:bg-surface-lift"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="culture-context"
-                            value={cItem.id}
-                            checked={checked}
-                            onChange={() => setCulture(cItem.id)}
-                            className="mt-1 text-sm"
-                          />
-                          <span>
-                            <strong className="block text-sm font-medium text-cream-bright">
-                              {loc.label}
-                            </strong>
-                            <span className="mt-0.5 block text-xs leading-relaxed text-cream-dim">
-                              {loc.detail}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-
-                <fieldset>
-                  <legend className="text-sm font-medium text-cream-bright">
-                    {copy.languageHeading}
-                  </legend>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {PRACTICE_LANGUAGES.map(({ id: code, label }) => (
+              <div className="grid gap-2 md:grid-cols-2 md:gap-3">
+                {filteredScenarios.map((item, idx) => {
+                  const localized = localizeScenario(item);
+                  const selected = activeScenario?.id === item.id;
+                  const Icon =
+                    item.domain === "education"
+                      ? GraduationCap
+                      : item.personal
+                        ? Globe2
+                        : Terminal;
+                  return (
+                    <FadeRise key={item.id} delay={idx * 0.03}>
                       <button
-                        key={code}
                         type="button"
-                        aria-pressed={language === code}
-                        onClick={() => setLanguage(code)}
-                        className="focus-ring rounded-full border border-line bg-surface-base px-4 py-1.5 text-sm font-medium text-cream-bright transition-colors aria-pressed:border-accent-border aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
+                        aria-pressed={selected}
+                        onClick={() => setSelectedId(item.id)}
+                        className={`focus-ring flex h-full w-full items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
+                          selected
+                            ? "border-accent-border bg-surface-lift shadow-card"
+                            : "border-line bg-surface-card hover:border-line-bright hover:bg-surface-lift"
+                        }`}
                       >
-                        {label}
+                        <Icon className="mt-1 h-4 w-4 shrink-0 text-accent-text" aria-hidden />
+                        <span className="min-w-0">
+                          <h3 className="text-sm font-medium leading-snug text-cream-bright sm:text-base">
+                            {localized.title}
+                          </h3>
+                          <span
+                            className={`mt-1 text-xs leading-relaxed text-cream-dim md:line-clamp-2 ${selected ? "block" : "hidden"}`}
+                          >
+                            {localized.brief}
+                          </span>
+                        </span>
                       </button>
-                    ))}
-                  </div>
-                </fieldset>
+                    </FadeRise>
+                  );
+                })}
+              </div>
+            </section>
 
+            {/* The chosen one: who it is with and what to get out of it, then
+                the two settings as fields. Twelve languages as pills and three
+                places with a paragraph each were most of this panel. */}
+            <div className="min-w-0 lg:col-span-4">
+              <Panel className="flex flex-col gap-4 p-4 sm:p-5">
                 {activeScenario && (
-                  <InsetPanel className="p-4">
-                    {/* The goal goes straight under its own label. It used to
-                        sit below the scenario's name, so a panel called "your
-                        objective" opened with the name of something else. */}
-                    <MonoLabel>{copy.goal}</MonoLabel>
-                    <p className="mt-1.5 text-sm leading-relaxed text-cream-bright">
-                      {localizeScenario(activeScenario).goal}
-                    </p>
-                    <p className="mt-2 text-xs text-cream-dim">
-                      {localizeScenario(activeScenario).title}
-                    </p>
-                  </InsetPanel>
+                  <dl className="flex flex-col gap-3 text-sm">
+                    <div>
+                      <dt className="text-xs text-cream-dim">{copy.partnerRole}</dt>
+                      <dd className="mt-0.5 text-cream-bright">{localizeScenario(activeScenario).role}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-cream-dim">{copy.goal}</dt>
+                      <dd className="mt-0.5 text-cream-bright">{localizeScenario(activeScenario).goal}</dd>
+                    </div>
+                  </dl>
                 )}
 
-                <Action
-                  type="button"
-                  withArrow
-                  disabled={!activeScenario || busy === "start"}
-                  onClick={handleStart}
-                  className="w-full justify-center"
-                >
-                  {busy === "start" ? copy.startingBtn : copy.startBtn}
-                </Action>
-              </Widget>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-1 xl:grid-cols-2">
+                  {cultures.length > 0 && (
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-cream-dim">
+                      {copy.cultureHeading}
+                      <select
+                        value={culture}
+                        onChange={(event) => setCulture(event.target.value as CultureItem["id"])}
+                        className="focus-ring w-full truncate rounded-xl bg-surface-lift px-3 py-2.5 text-sm font-normal text-cream-bright"
+                      >
+                        {cultures.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {localizeCulture(item).label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-cream-dim">
+                    {copy.languageHeading}
+                    <select
+                      value={language}
+                      onChange={(event) => setLanguage(event.target.value as PracticeLanguageId)}
+                      className="focus-ring w-full truncate rounded-xl bg-surface-lift px-3 py-2.5 text-sm font-normal text-cream-bright"
+                    >
+                      {PRACTICE_LANGUAGES.map(({ id: code, label }) => (
+                        <option key={code} value={code}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {/* Pinned above the tab bar until there is room beside the
+                    list, so starting is never a scroll away. */}
+                <div className="nav-lifted fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-20 !border-b-0 border-t border-line px-4 py-3 md:bottom-0 md:px-6 lg:static lg:!border-0 lg:!bg-transparent lg:!bg-none lg:p-0 lg:![backdrop-filter:none]">
+                  <Action
+                    type="button"
+                    withArrow
+                    disabled={!activeScenario || busy === "start"}
+                    onClick={handleStart}
+                    className="w-full justify-center"
+                  >
+                    {busy === "start" ? copy.startingBtn : copy.startBtn}
+                  </Action>
+                </div>
+              </Panel>
             </div>
           </div>
         ) : (

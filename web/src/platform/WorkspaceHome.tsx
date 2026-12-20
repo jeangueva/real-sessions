@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowUp, ChevronLeft, ChevronRight, FileText, Link2, Paperclip, Pencil, Play, SlidersHorizontal, X } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
 import { ApiError, fetchPreferences, fetchThesis, uploadThesis, type Preferences } from "@/lib/api";
@@ -57,7 +57,7 @@ const COPY = {
     levels: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
     model: "Modelo",
     tiers: { standard: "Estándar", free: "Gratis (más lento)" },
-    rows: { forYou: "Para ti", academic: "Escenarios académicos", work: "Escenarios de trabajo", personal: "Personales y familiares", role: "Entrevistas para {role}", career: "Para estudiantes de {career}", interviewAt: "Entrevista en {company}", internship: "Prácticas de {career}", internshipSub: "Entrevista para practicante", setCareer: "Dinos tu carrera" },
+    rows: { forYou: "Para ti", academic: "Escenarios académicos", work: "Escenarios de trabajo", personal: "Personales y familiares", role: "Entrevistas para {role}", career: "Para estudiantes de {career}", interviewAt: "Entrevista en {company}", internship: "Prácticas de {career}", internshipSub: "Entrevista para practicante", setCareer: "Dinos tu carrera", setUp: "Configurar entrevista", all: "Ver todas", more: "Más opciones" },
     cards: {
       defense: ["Ensayo de sustentación", "Tu jurado de tres, con tu tesis"],
       pm: ["Entrevista de Product Manager", "Discovery, prioridades y métricas"],
@@ -98,7 +98,7 @@ const COPY = {
     levels: { easy: "Easy", normal: "Normal", hard: "Hard" },
     model: "Model",
     tiers: { standard: "Standard", free: "Free (slower)" },
-    rows: { forYou: "For you", academic: "Academic scenarios", work: "Work scenarios", personal: "Personal and family", role: "Interviews for {role}", career: "For {career} students", interviewAt: "Interview at {company}", internship: "{career} internship", internshipSub: "Internship interview", setCareer: "Tell us your degree" },
+    rows: { forYou: "For you", academic: "Academic scenarios", work: "Work scenarios", personal: "Personal and family", role: "Interviews for {role}", career: "For {career} students", interviewAt: "Interview at {company}", internship: "{career} internship", internshipSub: "Internship interview", setCareer: "Tell us your degree", setUp: "Set up an interview", all: "See all", more: "More options" },
     cards: {
       defense: ["Thesis defence rehearsal", "Your jury of three, with your thesis"],
       pm: ["Product Manager interview", "Discovery, priorities and metrics"],
@@ -139,7 +139,7 @@ const COPY = {
     levels: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
     model: "Modelo",
     tiers: { standard: "Padrão", free: "Grátis (mais lento)" },
-    rows: { forYou: "Para você", academic: "Cenários acadêmicos", work: "Cenários de trabalho", personal: "Pessoais e familiares", role: "Entrevistas para {role}", career: "Para estudantes de {career}", interviewAt: "Entrevista na {company}", internship: "Estágio em {career}", internshipSub: "Entrevista de estágio", setCareer: "Conte seu curso" },
+    rows: { forYou: "Para você", academic: "Cenários acadêmicos", work: "Cenários de trabalho", personal: "Pessoais e familiares", role: "Entrevistas para {role}", career: "Para estudantes de {career}", interviewAt: "Entrevista na {company}", internship: "Estágio em {career}", internshipSub: "Entrevista de estágio", setCareer: "Conte seu curso", setUp: "Configurar entrevista", all: "Ver todas", more: "Mais opções" },
     cards: {
       defense: ["Ensaio de defesa", "Sua banca de três, com seu trabalho"],
       pm: ["Entrevista de Product Manager", "Discovery, prioridades e métricas"],
@@ -180,7 +180,7 @@ const COPY = {
     levels: { easy: "Facile", normal: "Normal", hard: "Difficile" },
     model: "Modèle",
     tiers: { standard: "Standard", free: "Gratuit (plus lent)" },
-    rows: { forYou: "Pour vous", academic: "Scénarios académiques", work: "Scénarios professionnels", personal: "Personnel et familial", role: "Entretiens pour {role}", career: "Pour les étudiants en {career}", interviewAt: "Entretien chez {company}", internship: "Stage en {career}", internshipSub: "Entretien de stage", setCareer: "Indiquez vos études" },
+    rows: { forYou: "Pour vous", academic: "Scénarios académiques", work: "Scénarios professionnels", personal: "Personnel et familial", role: "Entretiens pour {role}", career: "Pour les étudiants en {career}", interviewAt: "Entretien chez {company}", internship: "Stage en {career}", internshipSub: "Entretien de stage", setCareer: "Indiquez vos études", setUp: "Configurer un entretien", all: "Tout voir", more: "Plus d'options" },
     cards: {
       defense: ["Répétition de soutenance", "Votre jury de trois, avec votre mémoire"],
       pm: ["Entretien de Product Manager", "Discovery, priorités et métriques"],
@@ -620,6 +620,17 @@ function PlanCard({
           options={(["easy", "normal", "hard"] as const).map((id) => ({ id, label: copy.levels[id] }))}
           onChange={(id) => setSettings({ ...settings, difficulty: id as LaunchSettings["difficulty"] })}
         />
+        {/* The rest of an interview's settings — round, level, interviewer —
+            on their own screen, with what was read here already in it. */}
+        {plan.kind === "interview" && (
+          <Link
+            to="/app/practice"
+            state={{ role: plan.role, company: plan.company, jobPosting: plan.jobPosting }}
+            className="focus-ring self-end justify-self-start rounded-full py-1.5 text-sm font-medium text-accent-text underline-offset-4 hover:underline"
+          >
+            {copy.rows.more}
+          </Link>
+        )}
         {/* Only where it means something: the free model plays conversations. */}
         {freeTier && plan.kind === "conversation" && (
           <Choice
@@ -675,6 +686,13 @@ interface RowCard {
   avatar: string;
   /** Either a rehearsal that starts on the click, or words typed into the box. */
   target: { launch: Launch } | { ask: string };
+}
+
+/** The way from a row to the screen where that kind is set up by hand. */
+interface RowLink {
+  to: string;
+  label: string;
+  state?: { role: string };
 }
 
 const CARD_AVATARS = ["/avatars/level-1.png", "/avatars/level-2.png", "/avatars/level-3.png", "/avatars/level-4.png", "/avatars/level-5.png", "/avatars/level-6.png"];
@@ -771,14 +789,18 @@ function HomeRows({
       ]
     : [];
 
-  const rows: { id: string; title: string; cards: RowCard[] }[] = [
+  /* Each kind's own screen, linked from its row. The cards start a rehearsal
+     on the spot, which left the screens where one is set up by hand with no
+     door from here. */
+  const setUp = { to: "/app/practice", label: copy.rows.setUp };
+  const rows: { id: string; title: string; cards: RowCard[]; link?: RowLink }[] = [
     { id: "popular", title: copy.popular, cards: popular },
     { id: "for-you", title: copy.rows.forYou, cards: forYou },
-    { id: "role", title: fill(copy.rows.role, { role }), cards: roleRow },
+    { id: "role", title: fill(copy.rows.role, { role }), cards: roleRow, link: { ...setUp, state: { role } } },
     { id: "career", title: fill(copy.rows.career, { career }), cards: careerRow },
-    { id: "academic", title: copy.rows.academic, cards: [defenseCard, ...ofKind((item) => item.domain === "education")] },
-    { id: "work", title: copy.rows.work, cards: [popular[1]!, ...ofKind((item) => item.domain === "professional" && !item.personal)] },
-    { id: "personal", title: copy.rows.personal, cards: ofKind((item) => Boolean(item.personal)) },
+    { id: "academic", title: copy.rows.academic, cards: [defenseCard, ...ofKind((item) => item.domain === "education")], link: { to: "/app/training/education", label: copy.rows.all } },
+    { id: "work", title: copy.rows.work, cards: [popular[1]!, ...ofKind((item) => item.domain === "professional" && !item.personal)], link: role ? { to: "/app/training/professional", label: copy.rows.all } : setUp },
+    { id: "personal", title: copy.rows.personal, cards: ofKind((item) => Boolean(item.personal)), link: { to: "/app/training/professional?track=personal", label: copy.rows.all } },
   ];
 
   return (
@@ -786,14 +808,14 @@ function HomeRows({
       {rows
         .filter((row) => row.cards.length > 0)
         .map((row) => (
-          <CardRow key={row.id} id={row.id} title={row.title} cards={row.cards} copy={copy} onPick={onPick} />
+          <CardRow key={row.id} id={row.id} title={row.title} cards={row.cards} link={row.link} copy={copy} onPick={onPick} />
         ))}
     </>
   );
 }
 
 /** One horizontal row of cards, with paging buttons on wide screens. */
-function CardRow({ id, title, cards, copy, onPick }: { id: string; title: string; cards: RowCard[]; copy: Copy; onPick: (card: RowCard) => void }) {
+function CardRow({ id, title, cards, link, copy, onPick }: { id: string; title: string; cards: RowCard[]; link?: RowLink; copy: Copy; onPick: (card: RowCard) => void }) {
   const track = useRef<HTMLUListElement>(null);
   const page = (direction: 1 | -1) => {
     const el = track.current;
@@ -803,9 +825,21 @@ function CardRow({ id, title, cards, copy, onPick }: { id: string; title: string
 
   return (
     <section aria-labelledby={headingId} className="group/row relative mt-6 first:mt-4">
-      <h2 id={headingId} className="mx-auto mb-3 w-full max-w-[110rem] px-4 text-lg font-semibold text-cream-bright sm:px-6 sm:text-xl lg:px-10">
-        {title}
-      </h2>
+      <div className="mx-auto mb-3 flex w-full max-w-[110rem] items-baseline justify-between gap-4 px-4 sm:px-6 lg:px-10">
+        <h2 id={headingId} className="min-w-0 text-lg font-semibold text-cream-bright sm:text-xl">
+          {title}
+        </h2>
+        {link && (
+          <Link
+            to={link.to}
+            state={link.state}
+            aria-label={`${link.label}: ${title}`}
+            className="focus-ring shrink-0 rounded-full py-1 text-sm font-medium text-accent-text underline-offset-4 hover:underline"
+          >
+            {link.label}
+          </Link>
+        )}
+      </div>
       <ul
         ref={track}
         // The last card fades at the edge on wide screens: there is more.

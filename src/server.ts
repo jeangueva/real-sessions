@@ -563,6 +563,7 @@ import {
   isAfterTheOffer,
   isDefense,
   resolveStages,
+  anyRoleStages,
   stageCatalogue,
   titlesFor,
 } from "./stages.js";
@@ -5071,7 +5072,9 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       // Which rounds each role can sit. Sent as a map rather than a flat list
       // because offering an engineer's system design round to a designer is
       // the thing this replaces.
-      stagesByRole: stageCatalogue(),
+      // The empty id is the rounds for a role that is on no list: without it
+      // the picker opened empty for anyone who had typed their own.
+      stagesByRole: [...stageCatalogue(), { roleId: "", stages: anyRoleStages() }],
       languages: LANGUAGES,
       levels: levelCatalogue(),
       // The most rounds one session will run. The picker caps at this.

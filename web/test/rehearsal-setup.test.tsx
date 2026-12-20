@@ -24,12 +24,15 @@ beforeEach(() => {
 });
 
 describe("rehearsal setup", () => {
-  it("shows the career selector and assigned panel outside advanced settings", async () => {
+  it("names the panel on one line and opens it to change the field", async () => {
     renderScreen(<Setup />);
     const select = await screen.findByRole("combobox", { name: "Jury by degree / field" });
     await waitFor(() => expect(select).toBeEnabled());
-    expect(select.closest("details")).toBeNull();
-    const jury = screen.getByRole("list", { name: "Your assigned jury" });
+    const row = select.closest("details")!;
+    expect(row.querySelector("summary")).toHaveTextContent("Ramírez, Vidal, Paredes");
+    expect(row.open).toBe(false);
+    row.open = true;
+    const jury = screen.getByRole("list", { name: "Jury" });
     expect(within(jury).getByText("Dra. Vidal")).toBeVisible();
     expect(within(jury).getByText("Metodóloga en sistemas")).toBeVisible();
     expect(within(jury).getAllByRole("listitem")).toHaveLength(3);
@@ -42,7 +45,7 @@ describe("rehearsal setup", () => {
     const select = screen.getByRole("combobox", { name: "Jury by degree / field" });
     await waitFor(() => expect(select).toBeEnabled());
     fireEvent.change(select, { target: { value: "law" } });
-    expect(await screen.findByText("Especialista en derecho")).toBeVisible();
+    expect(await screen.findByText("Especialista en derecho")).toBeInTheDocument();
     expect(api.saveCareer).toHaveBeenCalledWith("law");
     fireEvent.click(screen.getByRole("button", { name: "Rehearse my defence" }));
     const destination = JSON.parse(screen.getByTestId("destination").textContent!);
@@ -57,7 +60,7 @@ describe("rehearsal setup", () => {
     fireEvent.change(select, { target: { value: "law" } });
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     expect(select).toHaveValue("");
-    expect(screen.getByText("Especialista en sistemas")).toBeVisible();
+    expect(screen.getByText("Especialista en sistemas")).toBeInTheDocument();
   });
 
   it("shows one juror for express and preserves the start action while loading", async () => {
@@ -65,6 +68,6 @@ describe("rehearsal setup", () => {
     expect(screen.getByRole("button", { name: "Rehearse my defence" })).toBeDisabled();
     await waitFor(() => expect(screen.getByRole("button", { name: "Rehearse my defence" })).toBeEnabled());
     fireEvent.click(screen.getByRole("radio", { name: /^Express/ }));
-    expect(within(screen.getByRole("list", { name: "Your assigned jury" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(screen.getByRole("list", { name: "Jury" })).getAllByRole("listitem")).toHaveLength(1);
   });
 });
