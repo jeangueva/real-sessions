@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowUp, ChevronLeft, ChevronRight, FileText, Paperclip, Pencil, Play, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, ChevronRight, FileText, Link2, Paperclip, Pencil, Play, SlidersHorizontal, X } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
 import { ApiError, fetchPreferences, fetchThesis, uploadThesis, type Preferences } from "@/lib/api";
 import { launch, launchOf, type Language, type Launch, type LaunchSettings, type Plan } from "@/lib/launch";
@@ -11,13 +11,14 @@ import { takePendingAsk } from "@/lib/pending-ask";
 import { PRACTICE_LANGUAGES, isPracticeLanguage } from "@/lib/practice-languages";
 import { TOPIC_CATEGORIES, topicsFor } from "./rehearsal-topics";
 import { Onboarding } from "./Onboarding";
+import { ScenarioScene, sceneFor } from "./ScenarioScene";
 import { PRACTICE_LANGUAGE_EVENT } from "./PracticeLanguageMenu";
 
 /**
  * Mockio's one entry point.
  *
- * One box: type what you want to rehearse, paste a job advertisement, or
- * attach your thesis. Mockio reads it, answers with one card — who it is about
+ * One box: type what you want to rehearse, paste a job advertisement or its
+ * link, or attach your thesis. Mockio reads it, answers with one card — who it is about
  * to become and what you will rehearse — and one button starts it. Under the
  * box, the popular rehearsals start with a single click, no box needed.
  *
@@ -31,6 +32,9 @@ const COPY = {
     title: "¿Qué quieres ensayar?",
     placeholder: "Cuéntame la situación, pega un aviso de trabajo o adjunta tu tesis…",
     attach: "Adjuntar tesis",
+    link: "URL de oferta",
+    removeLink: "Quitar enlace",
+    readingLink: "Mocki está leyendo la oferta…",
     send: "Preparar ensayo",
     remove: "Quitar archivo",
     reading: "Mocki está leyendo tu tesis. Toma alrededor de un minuto…",
@@ -69,6 +73,9 @@ const COPY = {
     title: "What do you want to rehearse?",
     placeholder: "Describe the situation, paste a job ad or attach your thesis…",
     attach: "Attach thesis",
+    link: "Job ad URL",
+    removeLink: "Remove link",
+    readingLink: "Mocki is reading the job ad…",
     send: "Prepare rehearsal",
     remove: "Remove file",
     reading: "Mocki is reading your thesis. It takes about a minute…",
@@ -107,6 +114,9 @@ const COPY = {
     title: "O que você quer ensaiar?",
     placeholder: "Conte a situação, cole uma vaga ou anexe seu trabalho…",
     attach: "Anexar trabalho",
+    link: "URL da vaga",
+    removeLink: "Remover link",
+    readingLink: "Mocki está lendo a vaga…",
     send: "Preparar ensaio",
     remove: "Remover arquivo",
     reading: "Mocki está lendo seu trabalho. Leva cerca de um minuto…",
@@ -145,6 +155,9 @@ const COPY = {
     title: "Que voulez-vous répéter ?",
     placeholder: "Décrivez la situation, collez une offre d'emploi ou joignez votre mémoire…",
     attach: "Joindre le mémoire",
+    link: "URL de l'offre",
+    removeLink: "Retirer le lien",
+    readingLink: "Mocki lit l'offre…",
     send: "Préparer la répétition",
     remove: "Retirer le fichier",
     reading: "Mocki lit votre mémoire. Cela prend environ une minute…",
@@ -189,6 +202,9 @@ const HERO_POSTER = "/hero-2.jpg";
 /** Mocki's forms, one per voice, so a jury of three is three faces. */
 const AVATARS = ["/avatars/level-4.png", "/avatars/level-3.png", "/avatars/level-5.png"];
 
+/** A lone address in the box is a job ad's link, whichever way it got there. */
+const isLink = (value: string) => /^https?:\/\/\S+$/i.test(value);
+
 type Status = { phase: "idle" } | { phase: "busy"; message: string } | { phase: "plan"; plan: Plan } | { phase: "error"; message: string };
 
 export function WorkspaceHome(_props: { space: Space }) {
@@ -205,12 +221,15 @@ export function WorkspaceHome(_props: { space: Space }) {
   }, [hash, navigate]);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  /** The job ad's link while that field is open; null when it is closed. */
+  const [link, setLink] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ phase: "idle" });
   const [hasThesis, setHasThesis] = useState(false);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const catalogue = useHomeCatalogue();
   const fileRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  const linkRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchThesis()
@@ -241,9 +260,9 @@ export function WorkspaceHome(_props: { space: Space }) {
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${Math.min(box.scrollHeight, 220)}px`;
-  }, [text]);
+  }, [text, link]);
 
-  const prepare = async (value: string) => {
+  const prepare = async (value: string, asLink = isLink(value.trim())) => {
     const typed = value.trim();
     // A thesis attached is a defence, whatever else was typed: read it, then
     // the jury starts on its own.
@@ -258,12 +277,12 @@ export function WorkspaceHome(_props: { space: Space }) {
       return;
     }
     if (typed.length < 3) return;
-    setStatus({ phase: "busy", message: copy.planning });
+    setStatus({ phase: "busy", message: asLink ? copy.readingLink : copy.planning });
     try {
       const res = await fetch("/api/training/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: typed, language }),
+        body: JSON.stringify({ ...(asLink ? { url: typed } : { text: typed }), language }),
       });
       const body = (await res.json().catch(() => ({}))) as { plan?: Plan; error?: string };
       if (!res.ok || !body.plan) throw new Error(body.error || copy.failed);
@@ -305,7 +324,8 @@ export function WorkspaceHome(_props: { space: Space }) {
           className="mt-6 w-full"
           onSubmit={(event) => {
             event.preventDefault();
-            void prepare(text);
+            if (busy) return;
+            void (link === null ? prepare(text) : prepare(link, true));
           }}
         >
           <div className="rounded-3xl bg-surface-card p-3 shadow-card ring-1 ring-[color:var(--line)] transition-shadow focus-within:shadow-lift focus-within:ring-2 focus-within:ring-[color:rgb(var(--accent-text))]">
@@ -318,32 +338,78 @@ export function WorkspaceHome(_props: { space: Space }) {
                 </button>
               </div>
             )}
-            <textarea
-              ref={boxRef}
-              rows={2}
-              maxLength={6000}
-              value={text}
-              aria-label={copy.title}
-              placeholder={copy.placeholder}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                // Enter sends, as in a chat; Shift+Enter is a new line.
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  void prepare(text);
-                }
-              }}
-              className="block w-full resize-none bg-transparent px-2 py-1 text-base leading-relaxed text-cream-bright outline-none placeholder:text-cream-faint"
-            />
-            <div className="mt-1 flex items-center justify-between">
+            {link !== null ? (
+              // In place of the box, not above it: the ad is the whole request.
+              <div className="flex items-center gap-2 rounded-2xl bg-surface-lift px-3 py-2 text-cream-bright">
+                <Link2 className="h-4 w-4 shrink-0 text-accent-text" aria-hidden />
+                <input
+                  ref={linkRef}
+                  autoFocus
+                  type="text"
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={2000}
+                  value={link}
+                  aria-label={copy.link}
+                  placeholder="https://…"
+                  onChange={(event) => setLink(event.target.value)}
+                  className="min-w-0 flex-1 bg-transparent py-1 text-base outline-none placeholder:text-cream-faint"
+                />
+                <button type="button" aria-label={copy.removeLink} onClick={() => setLink(null)} className="focus-ring grid h-7 w-7 shrink-0 place-items-center rounded-full hover:bg-surface-card">
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            ) : (
+              <textarea
+                ref={boxRef}
+                rows={2}
+                maxLength={6000}
+                value={text}
+                aria-label={copy.title}
+                placeholder={copy.placeholder}
+                onChange={(event) => setText(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter sends, as in a chat; Shift+Enter is a new line.
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void prepare(text);
+                  }
+                }}
+                className="block w-full resize-none bg-transparent px-2 py-1 text-base leading-relaxed text-cream-bright outline-none placeholder:text-cream-faint"
+              />
+            )}
+            <div className="mt-1 flex items-end justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap">
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="focus-ring inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-cream-dim hover:bg-surface-lift hover:text-cream-bright"
+                className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-sm sm:gap-2 sm:px-3 font-medium text-cream-dim hover:bg-surface-lift hover:text-cream-bright"
               >
                 <Paperclip className="h-4 w-4" aria-hidden />
                 {copy.attach}
               </button>
+              <button
+                type="button"
+                aria-pressed={link !== null}
+                onClick={() => {
+                  if (link !== null) {
+                    setLink(null);
+                    return;
+                  }
+                  setFile(null);
+                  // A link already typed in the box moves into its field.
+                  const typed = text.trim();
+                  setLink(isLink(typed) ? typed : "");
+                  setStatus((now) => (now.phase === "busy" ? now : { phase: "idle" }));
+                }}
+                className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-sm sm:gap-2 sm:px-3 font-medium text-cream-dim hover:bg-surface-lift hover:text-cream-bright aria-pressed:text-cream-bright"
+              >
+                <Link2 className="h-4 w-4" aria-hidden />
+                {copy.link}
+              </button>
+              </div>
               <input
                 ref={fileRef}
                 type="file"
@@ -359,14 +425,15 @@ export function WorkspaceHome(_props: { space: Space }) {
                     return;
                   }
                   setFile(picked);
+                  setLink(null);
                   setStatus({ phase: "idle" });
                 }}
               />
               <button
                 type="submit"
                 aria-label={copy.send}
-                disabled={busy || (!file && text.trim().length < 3)}
-                className="focus-ring grid h-10 w-10 place-items-center rounded-full bg-accent text-accent-ink transition-[transform,filter,opacity] duration-150 ease-press hover:brightness-105 active:scale-[0.94] disabled:opacity-40"
+                disabled={busy || (!file && (link ?? text).trim().length < (link === null ? 3 : 4))}
+                className="focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-[transform,filter,opacity] duration-150 ease-press hover:brightness-105 active:scale-[0.94] disabled:opacity-40"
               >
                 <ArrowUp className="h-5 w-5" aria-hidden />
               </button>
@@ -374,7 +441,7 @@ export function WorkspaceHome(_props: { space: Space }) {
           </div>
         </form>
 
-        {status.phase === "idle" && !file && (
+        {status.phase === "idle" && !file && link === null && (
           <ul className="mt-4 flex flex-wrap justify-center gap-2">
             {copy.suggestions.map((suggestion) => (
               <li key={suggestion}>
@@ -416,7 +483,7 @@ export function WorkspaceHome(_props: { space: Space }) {
               onAttach={() => fileRef.current?.click()}
               onEdit={() => {
                 setStatus({ phase: "idle" });
-                boxRef.current?.focus();
+                (linkRef.current ?? boxRef.current)?.focus();
               }}
               onStart={(target, settings) => launch(navigate, target, settings)}
             />
@@ -436,6 +503,7 @@ export function WorkspaceHome(_props: { space: Space }) {
             launch(navigate, card.target.launch, preferred ? { language: preferred } : {});
             return;
           }
+          setLink(null);
           setText(card.target.ask);
           window.scrollTo({ top: 0, behavior: "smooth" });
           void prepare(card.target.ask);
@@ -740,24 +808,25 @@ function CardRow({ id, title, cards, copy, onPick }: { id: string; title: string
       </h2>
       <ul
         ref={track}
-        className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 pt-1 [scrollbar-width:none] sm:scroll-px-6 sm:px-6 lg:scroll-px-10 lg:px-10 [&::-webkit-scrollbar]:hidden"
+        // The last card fades at the edge on wide screens: there is more.
+        className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 pt-1 [scrollbar-width:none] sm:scroll-px-6 sm:gap-4 sm:px-6 md:pr-24 md:[mask-image:linear-gradient(to_right,#000_calc(100%-6rem),transparent)] lg:scroll-px-10 lg:pl-10 [&::-webkit-scrollbar]:hidden"
       >
-        {cards.map((card) => (
-          <li key={card.id} className="w-[70%] shrink-0 snap-start sm:w-[40%] md:w-[30%] lg:w-[22%] 2xl:w-[18%]">
+        {cards.map((card, i) => (
+          <li key={card.id} className="w-[72%] shrink-0 snap-start sm:w-[38%] md:w-[29%] lg:w-[22%] 2xl:w-[17%]">
             <button
               type="button"
               onClick={() => onPick(card)}
-              className="focus-ring group/card flex h-full w-full flex-col overflow-hidden rounded-2xl bg-surface-card text-left shadow-card transition-[transform,box-shadow] duration-200 ease-press hover:-translate-y-1 hover:shadow-lift"
+              className="focus-ring group/card relative isolate flex aspect-[3/4] w-full items-end sm:aspect-[4/5] overflow-hidden rounded-[20px] bg-black text-left shadow-card transition-shadow duration-200 hover:shadow-lift"
             >
-              <span className="relative flex aspect-[16/9] items-end justify-end overflow-hidden bg-accent-soft">
-                <img src={card.avatar} alt="" className="h-[85%] w-auto object-contain transition-transform duration-300 group-hover/card:scale-105" />
-                <span aria-hidden className="absolute bottom-3 left-3 grid h-10 w-10 place-items-center rounded-full bg-accent text-accent-ink shadow-card">
+              <ScenarioScene scene={sceneFor(card.id, i)} avatar={card.avatar} />
+              <span className="relative flex w-full items-end gap-3 p-4">
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-base font-semibold leading-snug text-white">{card.title}</span>
+                  <span className="mt-1 line-clamp-1 text-sm leading-snug text-white/80 sm:line-clamp-2">{card.subtitle}</span>
+                </span>
+                <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition-transform duration-200 ease-press motion-safe:group-hover/card:scale-110">
                   <Play className="h-4 w-4 fill-current" />
                 </span>
-              </span>
-              <span className="flex flex-1 flex-col gap-1 p-4">
-                <span className="line-clamp-2 text-sm font-semibold leading-snug text-cream-bright">{card.title}</span>
-                <span className="line-clamp-2 text-xs text-cream-dim">{card.subtitle}</span>
               </span>
             </button>
           </li>

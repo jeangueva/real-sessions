@@ -4,6 +4,7 @@ import { resolveProvider, type ModelProvider } from '../providers/index.js';
 import { EVALUATOR_MODEL, EVALUATOR_FALLBACKS } from '../client.js';
 import { CustomScenarioSchema } from './custom.js';
 import { TrainingError } from './errors.js';
+import { PostingError, readPosting } from './posting.js';
 
 /**
  * The one entry point: whatever the learner typed, turned into one rehearsal
@@ -14,7 +15,8 @@ import { TrainingError } from './errors.js';
  *   defense       their thesis defence. The thesis itself arrives as a file
  *                 on the client; text only says that is what they want.
  *   interview     a job interview, for a role (and a company when named). A
- *                 pasted job advertisement is kept and sent as the posting.
+ *                 job advertisement, pasted or read from its address, is kept
+ *                 and sent as the posting.
  *   conversation  anything else a person could rehearse out loud, as a
  *                 scenario the learner can still adjust before starting.
  *
@@ -51,6 +53,12 @@ export const PlanRequestSchema = z.object({
   language: Language.default('es'),
 });
 
+/** The same request with the advertisement's address in place of its text. */
+const PlanUrlRequestSchema = z.object({
+  url: z.string().trim().min(4).max(2000),
+  language: Language.default('es'),
+});
+
 /** What the client receives: a plan that is complete for its kind. */
 export type ReadyPlan =
   | { kind: 'defense'; title: string; avatars: string[]; language: Plan['language'] }
@@ -68,12 +76,51 @@ const REFUSED: Record<'en' | 'es' | 'fr' | 'pt', string> = {
   pt: 'Isso não pode ser ensaiado aqui. Tente sua defesa, uma entrevista de emprego ou uma conversa que você tem pela frente.',
 };
 
+const BAD_ADDRESS: Record<'en' | 'es' | 'fr' | 'pt', string> = {
+  en: 'That link is not a public web page. Check it, or paste the text of the job ad.',
+  es: 'Ese enlace no es una página web pública. Revísalo o pega el texto de la oferta.',
+  fr: 'Ce lien n’est pas une page web publique. Vérifiez-le ou collez le texte de l’offre.',
+  pt: 'Esse link não é uma página pública. Confira o endereço ou cole o texto da vaga.',
+};
+
+const UNREADABLE: Record<'en' | 'es' | 'fr' | 'pt', string> = {
+  en: 'That page does not let us read the job ad. Copy its text and paste it in the box.',
+  es: 'Esa página no nos deja leer la oferta. Copia el texto y pégalo en la caja.',
+  fr: 'Cette page ne nous laisse pas lire l’offre. Copiez le texte et collez-le dans la zone de saisie.',
+  pt: 'Essa página não nos deixa ler a vaga. Copie o texto e cole na caixa.',
+};
+
+const NOT_A_JOB: Record<'en' | 'es' | 'fr' | 'pt', string> = {
+  en: 'We did not find a job ad at that link. Open the job itself and copy its link, or paste its text.',
+  es: 'No encontramos una oferta de trabajo en ese enlace. Abre la oferta y copia su enlace, o pega el texto.',
+  fr: 'Nous n’avons pas trouvé d’offre d’emploi à ce lien. Ouvrez l’offre et copiez son lien, ou collez son texte.',
+  pt: 'Não encontramos uma vaga nesse link. Abra a vaga e copie o link dela, ou cole o texto.',
+};
+
 /**
  * A job advertisement is long and structured; a request to rehearse an
  * interview is a sentence. Only the first is worth sending as the posting.
  */
 export function looksLikePosting(text: string): boolean {
   return text.length >= 280 || text.split('\n').filter((line) => line.trim()).length >= 6;
+}
+
+/** An interview for the job at an address; nothing else is planned from one. */
+export async function planFromUrl(input: unknown, provider?: ModelProvider, read: (url: string) => Promise<string> = readPosting): Promise<ReadyPlan> {
+  const parsed = PlanUrlRequestSchema.safeParse(input);
+  if (!parsed.success) throw new TrainingError(400, 'Send the link of a job ad.');
+  const { url, language } = parsed.data;
+  let posting: string;
+  try {
+    posting = await read(url);
+  } catch (error) {
+    if (!(error instanceof PostingError)) throw error;
+    throw new TrainingError(422, (error.code === 'address' ? BAD_ADDRESS : UNREADABLE)[language]);
+  }
+  const plan = await planFromText({ text: posting, language }, provider);
+  // A login wall or a list of jobs reads as something else.
+  if (plan.kind !== 'interview') throw new TrainingError(422, NOT_A_JOB[language]);
+  return { ...plan, jobPosting: posting };
 }
 
 export async function planFromText(input: unknown, provider?: ModelProvider): Promise<ReadyPlan> {
