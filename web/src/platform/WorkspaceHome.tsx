@@ -11,6 +11,7 @@ import { takePendingAsk } from "@/lib/pending-ask";
 import { PRACTICE_LANGUAGES, isPracticeLanguage } from "@/lib/practice-languages";
 import { TOPIC_CATEGORIES, topicsFor } from "./rehearsal-topics";
 import { Onboarding } from "./Onboarding";
+import { PRACTICE_LANGUAGE_EVENT } from "./PracticeLanguageMenu";
 
 /**
  * Mockio's one entry point.
@@ -218,6 +219,16 @@ export function WorkspaceHome(_props: { space: Space }) {
     fetchPreferences()
       .then((result) => setPreferences(result.preferences))
       .catch(() => undefined);
+  }, []);
+
+  // Changed from the top bar: taken at once, without fetching again.
+  useEffect(() => {
+    const onChange = (event: Event) => {
+      const next = String((event as CustomEvent<string>).detail ?? "");
+      setPreferences((current) => (current ? { ...current, practiceLanguage: next } : current));
+    };
+    window.addEventListener(PRACTICE_LANGUAGE_EVENT, onChange);
+    return () => window.removeEventListener(PRACTICE_LANGUAGE_EVENT, onChange);
   }, []);
 
   const preferred = preferences?.practiceLanguage && isPracticeLanguage(preferences.practiceLanguage) ? preferences.practiceLanguage : undefined;
@@ -432,7 +443,12 @@ export function WorkspaceHome(_props: { space: Space }) {
       />
 
       {preferences && !preferences.onboarded && (
-        <Onboarding onDone={(changes) => setPreferences({ ...preferences, ...changes })} />
+        <Onboarding
+          onDone={(changes) => {
+            setPreferences({ ...preferences, ...changes });
+            if (changes.practiceLanguage) window.dispatchEvent(new CustomEvent(PRACTICE_LANGUAGE_EVENT, { detail: changes.practiceLanguage }));
+          }}
+        />
       )}
     </main>
   );
