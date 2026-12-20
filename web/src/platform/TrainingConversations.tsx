@@ -1,3 +1,4 @@
+import { PRACTICE_LANGUAGES, isPracticeLanguage, type PracticeLanguageId } from "@/lib/practice-languages";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { SCENARIO_ES, SCENARIO_FR, SCENARIO_PT } from "@/lib/training-copy";
@@ -331,9 +332,9 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
   const [arrivedSettings] = useState(
     () => (location.state as { language?: string; difficulty?: string; tier?: string } | null) ?? {},
   );
-  const [language, setLanguage] = useState<"es" | "en" | "fr" | "pt">(() => {
+  const [language, setLanguage] = useState<PracticeLanguageId>(() => {
     const asked = arrivedSettings.language;
-    if (asked === "es" || asked === "en" || asked === "fr" || asked === "pt") return asked;
+    if (isPracticeLanguage(asked)) return asked;
     return locale === "es" ? "es" : locale === "pt" ? "pt" : locale === "fr" ? "fr" : "en";
   });
   const difficulty = arrivedSettings.difficulty === "easy" || arrivedSettings.difficulty === "hard" ? arrivedSettings.difficulty : "normal";
@@ -696,14 +697,7 @@ export function TrainingConversations({ domain }: { domain: "education" | "profe
                     {copy.languageHeading}
                   </legend>
                   <div className="mt-2.5 flex flex-wrap gap-2">
-                    {(
-                      [
-                        ["es", copy.langEs],
-                        ["en", copy.langEn],
-                        ["fr", copy.langFr],
-                        ["pt", copy.langPt],
-                      ] as const
-                    ).map(([code, label]) => (
+                    {PRACTICE_LANGUAGES.map(({ id: code, label }) => (
                       <button
                         key={code}
                         type="button"

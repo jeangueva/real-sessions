@@ -22,7 +22,9 @@
  * rather than discovered.
  */
 
-export type LanguageId = "en" | "es" | "fr" | "pt";
+/** Every language a rehearsal can run in. The first four also have a full interface. */
+export const PRACTICE_LANGUAGE_IDS = ["en", "es", "fr", "pt", "de", "it", "zh", "ja", "ko", "hi", "ar", "sw"] as const;
+export type LanguageId = (typeof PRACTICE_LANGUAGE_IDS)[number];
 
 export interface Language {
   id: LanguageId;
@@ -43,7 +45,15 @@ export interface Language {
   bcp47: string;
   /** Said in the picker when the experience is degraded. */
   caveat?: string;
+  /**
+   * Whether Deepgram transcribes it. When false the browser's own speech
+   * recognition listens instead, which Chrome and Edge have for all of these.
+   */
+  liveStt: boolean;
 }
+
+const BROWSER_VOICE =
+  "Your interviewer speaks through your browser's built-in voice in this language. Everything else works the same.";
 
 export const LANGUAGES: Language[] = [
   {
@@ -54,6 +64,7 @@ export const LANGUAGES: Language[] = [
     sttModel: "nova-3",
     auraSuffix: "en",
     bcp47: "en-US",
+    liveStt: true,
   },
   {
     id: "es",
@@ -64,6 +75,7 @@ export const LANGUAGES: Language[] = [
     sttModel: "nova-2",
     auraSuffix: "es",
     bcp47: "es-419",
+    liveStt: true,
   },
   {
     id: "fr",
@@ -73,6 +85,7 @@ export const LANGUAGES: Language[] = [
     sttModel: "nova-2",
     auraSuffix: "fr",
     bcp47: "fr-FR",
+    liveStt: true,
   },
   {
     id: "pt",
@@ -84,8 +97,25 @@ export const LANGUAGES: Language[] = [
     bcp47: "pt-BR",
     caveat:
       "Deepgram has no Portuguese voice, so your interviewer speaks through your browser's built-in one. Everything else works the same.",
+    liveStt: true,
   },
+  // Transcribed by Deepgram's Nova-2, spoken by the browser: Aura's German,
+  // Italian and Japanese voices are not cast per interviewer yet.
+  { id: "de", label: "Deutsch", promptLabel: "German", stt: "de", sttModel: "nova-2", auraSuffix: null, bcp47: "de-DE", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "it", label: "Italiano", promptLabel: "Italian", stt: "it", sttModel: "nova-2", auraSuffix: null, bcp47: "it-IT", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "zh", label: "中文（普通话）", promptLabel: "Mandarin Chinese (Simplified characters)", stt: "zh-CN", sttModel: "nova-2", auraSuffix: null, bcp47: "zh-CN", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "ja", label: "日本語", promptLabel: "Japanese", stt: "ja", sttModel: "nova-2", auraSuffix: null, bcp47: "ja-JP", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "ko", label: "한국어", promptLabel: "Korean", stt: "ko", sttModel: "nova-2", auraSuffix: null, bcp47: "ko-KR", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "hi", label: "हिन्दी", promptLabel: "Hindi", stt: "hi", sttModel: "nova-2", auraSuffix: null, bcp47: "hi-IN", caveat: BROWSER_VOICE, liveStt: true },
+  // Deepgram's live models do not cover these two: the browser listens too.
+  { id: "ar", label: "العربية", promptLabel: "Modern Standard Arabic", stt: "ar", sttModel: "nova-2", auraSuffix: null, bcp47: "ar-SA", caveat: BROWSER_VOICE, liveStt: false },
+  { id: "sw", label: "Kiswahili", promptLabel: "Swahili", stt: "sw", sttModel: "nova-2", auraSuffix: null, bcp47: "sw-KE", caveat: BROWSER_VOICE, liveStt: false },
 ];
+
+/** The name a prompt uses for a language, for any id the client might send. */
+export function promptLanguage(id: string | null | undefined): string {
+  return findLanguage(id).promptLabel;
+}
 
 export const DEFAULT_LANGUAGE: LanguageId = "en";
 

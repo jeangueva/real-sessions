@@ -8,6 +8,7 @@ import { isThesisSection, thesisPath, type Space } from "@/lib/spaces";
 import { useHomeCatalogue, type HomeCatalogue } from "./useHomeCatalogue";
 import { HeroVideo } from "@/design-system";
 import { takePendingAsk } from "@/lib/pending-ask";
+import { PRACTICE_LANGUAGES } from "@/lib/practice-languages";
 
 /**
  * Mockio's one entry point.
@@ -484,7 +485,7 @@ function PlanCard({
         <Choice
           label={copy.language}
           value={languageNow}
-          options={(["es", "en", "pt", "fr"] as const).map((id) => ({ id, label: LANGUAGE_NAME[id] }))}
+          options={PRACTICE_LANGUAGES.map(({ id, label }) => ({ id, label }))}
           onChange={(id) => setSettings({ ...settings, language: id as Language })}
         />
         <Choice
@@ -508,7 +509,6 @@ function PlanCard({
   );
 }
 
-const LANGUAGE_NAME: Record<Language, string> = { es: "Español", en: "English", pt: "Português", fr: "Français" };
 
 /** A small segmented choice: a label and a row of pills, one pressed. */
 function Choice({

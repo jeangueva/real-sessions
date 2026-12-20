@@ -1,3 +1,4 @@
+import { PRACTICE_LANGUAGE_IDS } from '../languages.js';
 import { z } from 'zod';
 import { resolveProvider, type ModelProvider } from '../providers/index.js';
 import { EVALUATOR_MODEL, EVALUATOR_FALLBACKS } from '../client.js';
@@ -22,6 +23,8 @@ import { TrainingError } from './errors.js';
  */
 
 const Language = z.enum(['en', 'es', 'fr', 'pt']);
+/** What a rehearsal can run in: every practice language, not only the interface's four. */
+const PracticeLanguage = z.enum(PRACTICE_LANGUAGE_IDS);
 
 export const PlanSchema = z.object({
   allowed: z.boolean(),
@@ -32,7 +35,7 @@ export const PlanSchema = z.object({
   /** Who Mockio becomes, as short role names: "Presidente del jurado". */
   avatars: z.array(z.string().trim().min(2).max(60)).min(1).max(3).optional(),
   /** The language the rehearsal runs in, from the request's own language. */
-  language: Language.optional(),
+  language: PracticeLanguage.optional(),
   interview: z
     .object({
       role: z.string().trim().min(2).max(80),
@@ -91,7 +94,7 @@ Choose kind:
 - "interview": they want a job interview, or they pasted a job advertisement. Fill interview.role (the job title) and interview.company when it is named.
 - "conversation": anything else a person could rehearse out loud: a presentation, a negotiation, feedback, a hard talk with family or a professor. Fill scenario with domain ("education" for school, university, thesis, advisors or classmates; otherwise "professional"), title, role (who the AI partner plays, by role and stance, never a real person's name), brief (two or three sentences with the real tension) and goal (an observable good outcome).
 title: one short line for what is about to be rehearsed. avatars: who the AI becomes, as 1–3 short role names (three for a thesis jury).
-language: the language the learner wrote in ("es", "en", "fr" or "pt"); for an advertisement, the language it is written in.
+language: the language the rehearsal should run in: the one the learner names ("in German", "en japonés"), otherwise the one they wrote in; for an advertisement, the language it is written in. One of ${PRACTICE_LANGUAGE_IDS.join(', ')}.
 Write title, avatars and scenario in ${languageName(uiLanguage)}.
 Set allowed=false with a one-sentence reason when it is not something a person could rehearse, or asks to rehearse manipulation, threats, harassment, deception, coercion, stalking, self-harm, sexual content, or targeting a real, named private person.
 Do not give legal, financial, medical or therapeutic advice.`,

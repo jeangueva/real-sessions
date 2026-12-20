@@ -1,3 +1,4 @@
+import { hasLiveStt } from "@/lib/practice-languages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createAuraOutput,
@@ -113,7 +114,8 @@ export function useVoice({
   }, []);
 
   const input = useMemo(
-    () => (live ? createDeepgramInput(language) : createSpeechInput(bcp47)),
+    // Languages the live transcription does not hear go to the browser's own.
+    () => (live && hasLiveStt(language) ? createDeepgramInput(language) : createSpeechInput(bcp47)),
     [live, language, bcp47],
   );
   // Rebuilt when the profile changes, which happens once — when the session
