@@ -166,7 +166,7 @@ export function Onboarding({ onDone }: { onDone: (preferences: Partial<Preferenc
                 const whole = favourites.includes(category.id);
                 const some = category.topics.some((topic) => favourites.includes(topic.id));
                 return (
-                  <div key={category.id} className="rounded-2xl bg-surface-lift/60 p-3">
+                  <div key={category.id} className="rounded-2xl bg-surface-lift p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" aria-pressed={whole} onClick={() => toggle(category.id)} className={pill(whole)}>
                         {whole && <Check className="h-4 w-4" aria-hidden />}
