@@ -1,3 +1,4 @@
+import { PRACTICE_LANGUAGE_IDS, promptLanguage } from '../languages.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { resolveProvider, type ModelProvider, type ChatTurn } from '../providers/index.js';
@@ -16,7 +17,7 @@ const SetupBase = z.object({
   scenarioId: z.string().max(80).optional(),
   custom: CustomScenarioSchema.optional(),
   culture: z.enum(['neutral', 'latam', 'north-america']).default('neutral'),
-  language: z.enum(['en', 'es', 'fr', 'pt']).default('en'),
+  language: z.enum(PRACTICE_LANGUAGE_IDS).default('en'),
   /** How hard the partner pushes back. */
   difficulty: z.enum(['easy', 'normal', 'hard']).default('normal'),
   /** Which model plays the partner: the standard one, or a free one when configured. */
@@ -83,7 +84,7 @@ const RESISTANCE: Record<State['difficulty'], string> = {
 };
 
 function languageName(language: State['language']) {
-  return language === 'es' ? 'Spanish' : language === 'fr' ? 'French' : language === 'pt' ? 'Portuguese' : 'English';
+  return promptLanguage(language);
 }
 function systemFor(state: State) {
   const scenario = scenarioFor(state);

@@ -628,6 +628,14 @@ export interface Preferences {
   interviewLength: number;
   defaultSector: string;
   defaultMode: SessionMode;
+  /** The language rehearsals start in; empty means the screen's own default. */
+  practiceLanguage?: string;
+  /** What the learner studies, for the home's "for students of …" row. */
+  career?: string;
+  /** Rehearsal kinds they care about: "academic" or "academic:thesis". */
+  favourites?: string[];
+  /** Whether the sign-up questions were answered or skipped. */
+  onboarded?: boolean;
 }
 
 async function request<T>(
@@ -1271,6 +1279,17 @@ export function fetchCatalogue() {
 export function fetchPreferences() {
   return withIdentity(() =>
     request<{ preferences: Preferences }>("/api/preferences", { method: "GET" }),
+  );
+}
+
+/** Saves only what is given: the server keeps every field left out. */
+export function updatePreferences(changes: Partial<Preferences>) {
+  return withIdentity(() =>
+    request<{ preferences: Preferences }>("/api/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes),
+    }),
   );
 }
 

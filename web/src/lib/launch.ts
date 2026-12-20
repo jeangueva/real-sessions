@@ -1,3 +1,4 @@
+import { practiceBcp47, type PracticeLanguageId } from "@/lib/practice-languages";
 import type { NavigateFunction } from "react-router-dom";
 import { resumeAudio } from "@/lib/audio-level";
 import { primeVoiceUnlock } from "@/lib/voice";
@@ -18,7 +19,7 @@ import { thesisPath } from "@/lib/spaces";
  * navigation or network wait.
  */
 
-export type Language = "en" | "es" | "fr" | "pt";
+export type Language = PracticeLanguageId;
 
 export interface ConversationScenario {
   domain: "education" | "professional";
@@ -63,7 +64,7 @@ export function launchOf(plan: Plan): Launch {
   return { kind: "conversation", scenario: plan.scenario };
 }
 
-const BCP47: Record<Language, string> = { es: "es-PE", en: "en-US", pt: "pt-BR", fr: "fr-FR" };
+
 
 /** Where a launch goes and what it carries, separate from the side effects. */
 export function launchTarget(launch: Launch, settings: LaunchSettings = {}): { to: string; state?: Record<string, unknown> } {
@@ -93,7 +94,7 @@ export function launchTarget(launch: Launch, settings: LaunchSettings = {}): { t
           stage: "Behavioral",
           stages: [],
           language,
-          bcp47: BCP47[language],
+          bcp47: practiceBcp47(language),
           mode: "practice",
           jobPosting: launch.jobPosting,
           // The interview's own hard mode: it interrupts and pushes back.

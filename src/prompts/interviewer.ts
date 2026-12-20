@@ -333,7 +333,7 @@ export function buildInterviewerPrompt(
       panel: panelFor(format, defense.university, defense.field, express, solo),
       country: format.countryName,
       event_name: format.eventName,
-      register: REGISTERS[defenseLanguage.id] ?? REGISTERS[format.language],
+      register: REGISTERS[defenseLanguage.id as keyof typeof REGISTERS] ?? REGISTERS[format.language],
       // A master's or doctoral candidate already holds a degree; "bachiller"
       // would be wrong to their face.
       address:

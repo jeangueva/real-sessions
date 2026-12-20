@@ -1,3 +1,4 @@
+import { PRACTICE_LANGUAGES } from "@/lib/practice-languages";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -58,12 +59,7 @@ const FALLBACK_ROLES = ["Senior Product Designer", "Backend Engineer"];
 /** Shown until the catalogue arrives, so the form is never empty on load. */
 const FALLBACK_COMPANIES = ["Stripe", "Amazon", "Airbnb", "Mercado Libre"];
 
-const FALLBACK_LANGUAGES: Language[] = [
-  { id: "en", label: "English", bcp47: "en-US" },
-  { id: "es", label: "Español", bcp47: "es-419" },
-  { id: "fr", label: "Français", bcp47: "fr-FR" },
-  { id: "pt", label: "Português", bcp47: "pt-BR" },
-];
+const FALLBACK_LANGUAGES: Language[] = PRACTICE_LANGUAGES.map(({ id, label, bcp47 }) => ({ id, label, bcp47 }));
 
 /** Collects exactly the variables the Phase 1 prompt needs — nothing more. */
 type Phase = "prepare" | "drill" | "work" | "grow";
