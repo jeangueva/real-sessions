@@ -74,7 +74,7 @@ export function Accordion({
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                   onClick={() => setOpen(isOpen ? null : index)}
-                  className="focus-ring flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-normal text-cream-bright transition-[background-color,transform] duration-150 ease-press hover:bg-surface-lift/60 active:scale-[0.99]"
+                  className="focus-ring flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-base font-normal text-cream-bright transition-[background-color,transform] duration-150 ease-press hover:bg-surface-lift active:scale-[0.99]"
                 >
                   <span>{entry.question}</span>
                   {/* The mark turns rather than swapping, so the eye follows

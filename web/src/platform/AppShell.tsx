@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ScreenBoundary } from "./ScreenBoundary";
+import { PracticeLanguageMenu } from "./PracticeLanguageMenu";
 import {
   Home,
   BookOpenCheck,
@@ -343,6 +344,8 @@ function TopBar({
               <PremiumShine />
             </span>
           )}
+
+          <PracticeLanguageMenu />
 
           <Menu
             label={t("nav.settings")}

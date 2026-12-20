@@ -22,7 +22,7 @@ const COPY = {
     done: "Listo",
     back: "Atrás",
     steps: [
-      ["¿En qué idioma quieres leer Mockio?", "Lo puedes cambiar cuando quieras en Ajustes."],
+      ["¿En qué idioma quieres leer Mockio?", "Lo puedes cambiar cuando quieras en Ajustes. Recuerda que este idioma es para leer la información, no para las conversaciones."],
       ["¿En qué idioma quieres ensayar?", "Tus entrevistas y conversaciones empezarán en este idioma."],
       ["¿Qué te gustaría ensayar?", "Elige categorías o temas concretos. Es opcional."],
     ],
@@ -38,7 +38,7 @@ const COPY = {
     done: "Done",
     back: "Back",
     steps: [
-      ["Which language do you want to read Mockio in?", "You can change it any time in Settings."],
+      ["Which language do you want to read Mockio in?", "You can change it any time in Settings. This language is for reading the site, not for your conversations."],
       ["Which language do you want to rehearse in?", "Your interviews and conversations will start in this language."],
       ["What would you like to rehearse?", "Pick categories or specific topics. Optional."],
     ],
@@ -54,7 +54,7 @@ const COPY = {
     done: "Pronto",
     back: "Voltar",
     steps: [
-      ["Em que idioma você quer ler o Mockio?", "Você pode mudar quando quiser em Ajustes."],
+      ["Em que idioma você quer ler o Mockio?", "Você pode mudar quando quiser em Ajustes. Lembre-se: este idioma é para ler as informações, não para as conversas."],
       ["Em que idioma você quer ensaiar?", "Suas entrevistas e conversas vão começar neste idioma."],
       ["O que você gostaria de ensaiar?", "Escolha categorias ou temas específicos. É opcional."],
     ],
@@ -70,7 +70,7 @@ const COPY = {
     done: "Terminé",
     back: "Retour",
     steps: [
-      ["Dans quelle langue voulez-vous lire Mockio ?", "Vous pouvez la changer à tout moment dans les Réglages."],
+      ["Dans quelle langue voulez-vous lire Mockio ?", "Vous pouvez la changer à tout moment dans les Réglages. Cette langue sert à lire les informations, pas aux conversations."],
       ["Dans quelle langue voulez-vous vous entraîner ?", "Vos entretiens et conversations commenceront dans cette langue."],
       ["Qu'aimeriez-vous répéter ?", "Choisissez des catégories ou des thèmes précis. Facultatif."],
     ],
@@ -166,7 +166,7 @@ export function Onboarding({ onDone }: { onDone: (preferences: Partial<Preferenc
                 const whole = favourites.includes(category.id);
                 const some = category.topics.some((topic) => favourites.includes(topic.id));
                 return (
-                  <div key={category.id} className="rounded-2xl bg-surface-lift/60 p-3">
+                  <div key={category.id} className="rounded-2xl bg-surface-lift p-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="button" aria-pressed={whole} onClick={() => toggle(category.id)} className={pill(whole)}>
                         {whole && <Check className="h-4 w-4" aria-hidden />}
