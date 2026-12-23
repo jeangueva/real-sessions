@@ -14,8 +14,6 @@ export interface TrustCopy {
   title: string;
   body: string;
   languages: string;
-  privacy: string;
-  terms: string;
   question: string;
   answers: string;
   points: string[];
@@ -39,17 +37,6 @@ export function TrustSection({ copy }: { copy: TrustCopy }) {
             </li>
           ))}
         </ul>
-        <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-white">
-          {[
-            ["/privacy", copy.privacy],
-            ["/terms", copy.terms],
-          ].map(([to, label]) => (
-            <Link key={to} to={to!} className="focus-ring group inline-flex min-h-10 items-center gap-1.5 rounded">
-              {label}
-              <ArrowRight className="h-4 w-4 text-accent-text transition-transform duration-200 motion-safe:group-hover:translate-x-1" aria-hidden />
-            </Link>
-          ))}
-        </p>
       </div>
 
       {/* Three layers: an amber sheet, the exchange over the footage, and the
