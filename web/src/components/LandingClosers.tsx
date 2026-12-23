@@ -109,15 +109,15 @@ export function WaysSection({ copy, supportUrl }: { copy: WaysCopy; supportUrl: 
           </p>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
-          <Way way={copy.institution} className="bg-accent">
-            <Link to="/instituciones" className={button}>
-              {copy.institution.cta} <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </Way>
           <Way way={copy.support} className="bg-white">
             <a href={supportUrl} target="_blank" rel="noreferrer" className={button}>
               {copy.support.cta} <ArrowUpRight className="h-4 w-4" aria-hidden />
             </a>
+          </Way>
+          <Way way={copy.institution} className="bg-accent">
+            <Link to="/instituciones" className={button}>
+              {copy.institution.cta} <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
           </Way>
         </div>
       </div>
