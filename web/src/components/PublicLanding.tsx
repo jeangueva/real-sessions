@@ -103,7 +103,7 @@ const COPY = {
         deletedBody: "Con un clic, junto con todo lo que se escribió a partir de ella.",
       },
       ways: {
-        title: "Llévalo a tu aula, o ayúdalo a seguir.",
+        title: "Ayúdalo a seguir, o llévalo a tu aula.",
         note: "Ensayar es gratis.",
         noteDim: "Estas son dos formas de ir más lejos.",
         institution: {
@@ -210,7 +210,7 @@ const COPY = {
         deletedBody: "In one click, along with everything written from it.",
       },
       ways: {
-        title: "Bring it to your classroom, or help it keep going.",
+        title: "Help it keep going, or bring it to your classroom.",
         note: "Rehearsing is free.",
         noteDim: "These are two ways to go further.",
         institution: {
@@ -317,7 +317,7 @@ const COPY = {
         deletedBody: "Com um clique, junto com tudo o que foi escrito a partir dele.",
       },
       ways: {
-        title: "Leve para sua sala de aula, ou ajude a continuar.",
+        title: "Ajude a continuar, ou leve para sua sala de aula.",
         note: "Ensaiar é grátis.",
         noteDim: "Estas são duas formas de ir mais longe.",
         institution: {
@@ -424,7 +424,7 @@ const COPY = {
         deletedBody: "En un clic, avec tout ce qui en a été tiré.",
       },
       ways: {
-        title: "Amenez-le en cours, ou aidez-le à continuer.",
+        title: "Aidez-le à continuer, ou amenez-le en cours.",
         note: "Répéter est gratuit.",
         noteDim: "Voici deux façons d'aller plus loin.",
         institution: {
