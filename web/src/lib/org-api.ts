@@ -159,3 +159,99 @@ export function personName(name: string | null, id: string): string {
 }
 
 export const DIFFICULTY: Record<ScenarioBrief["difficulty"], string> = { easy: "Fácil", normal: "Normal", hard: "Difícil" };
+
+/* ---------- Managing the company: teams, people, scenarios, assignments ---------- */
+
+export interface Team {
+  id: number;
+  name: string;
+  /** Only for whoever manages the team. */
+  inviteToken?: string;
+}
+
+export interface Member {
+  studentId: string;
+  role: OrgRole;
+  teamId: number | null;
+  name: string | null;
+  email: string | null;
+  joinedAt: string;
+}
+
+export interface ChecklistItem {
+  id?: string;
+  text: string;
+  source?: string;
+}
+
+export interface Checklist {
+  mustSay: ChecklistItem[];
+  mustNotSay: ChecklistItem[];
+  tone: string[];
+}
+
+export interface ScenarioDraft {
+  title: string;
+  language: string;
+  difficulty: "easy" | "normal" | "hard";
+  teamId?: number | null;
+  templateId?: string | null;
+  scenario: { role: string; brief: string; goal: string; persona?: "customer-f" | "customer-m" };
+  checklist: Checklist;
+}
+
+export interface OrgScenario extends ScenarioDraft {
+  id: number;
+  teamId: number | null;
+  status: "draft" | "approved" | "archived";
+  updatedAt: string;
+}
+
+export interface Template {
+  id: string;
+  name: string;
+  summary: string;
+  scenarios: { key: string; title: string; difficulty: ScenarioDraft["difficulty"] }[];
+}
+
+export interface Assignment {
+  id: number;
+  scenarioId: number;
+  teamId: number;
+  dueAt: string | null;
+  attempts: number | null;
+  createdAt: string;
+}
+
+const send = (method: string, body?: unknown): RequestInit => ({ method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+export const fetchTeams = () => call<{ teams: Team[] }>("/api/org/teams");
+export const createTeam = (name: string) => call<{ team: Team }>("/api/org/teams", send("POST", { name }));
+export const rotateInvite = (teamId: number) => call<{ team: Team }>(`/api/org/teams/${teamId}/invite`, send("POST", {}));
+export const fetchMembers = () => call<{ members: Member[] }>("/api/org/members");
+export const updateMember = (studentId: string, change: { role?: OrgRole; teamId?: number | null }) =>
+  call<{ member: Member }>("/api/org/members", send("PATCH", { studentId, ...change }));
+export const removeMember = (studentId: string) => call<{ removed: string }>("/api/org/members", send("DELETE", { studentId }));
+
+export const fetchTemplates = () => call<{ templates: Template[] }>("/api/org/templates");
+export const fetchScenarios = () => call<{ scenarios: OrgScenario[] }>("/api/org/scenarios");
+export const createScenario = (draft: ScenarioDraft) => call<{ scenario: OrgScenario }>("/api/org/scenarios", send("POST", draft));
+export const scenariosFromTemplate = (templateId: string, teamId: number | null) =>
+  call<{ scenarios: OrgScenario[] }>("/api/org/scenarios/from-template", send("POST", { templateId, teamId }));
+export const draftFromScript = (text: string, language = "es") =>
+  call<{ proposals: ScenarioDraft[] }>("/api/org/scenarios/draft", send("POST", { text, language }));
+export const updateScenario = (id: number, change: Partial<ScenarioDraft> & { status?: OrgScenario["status"] }) =>
+  call<{ scenario: OrgScenario }>(`/api/org/scenarios/${id}`, send("PATCH", change));
+
+export const fetchAssignments = () => call<{ assignments: Assignment[] }>("/api/org/assignments");
+export const assign = (input: { scenarioId: number; teamId: number; dueAt: string | null; attempts: number | null }) =>
+  call<{ assignment: Assignment }>("/api/org/assignments", send("POST", input));
+export const unassign = (id: number) => call<{ removed: number }>(`/api/org/assignments/${id}`, send("DELETE"));
+
+/** The link an employee opens to join a team. */
+export function inviteLink(token: string, origin = window.location.origin): string {
+  return `${origin}/unirse/${token}`;
+}
+
+export const ROLE: Record<OrgRole, string> = { admin: "Administrador", manager: "Jefe", employee: "Empleado" };
+export const STATUS: Record<OrgScenario["status"], string> = { draft: "Borrador", approved: "Aprobado", archived: "Archivado" };

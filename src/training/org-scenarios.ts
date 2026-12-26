@@ -46,14 +46,25 @@ export const ScenarioChangeSchema = ScenarioInputSchema.partial().extend({
   status: z.enum(["draft", "approved", "archived"]).optional(),
 });
 
-/** Gives every checklist item a stable id, so a result can point at it. */
+/**
+ * Gives every checklist item a stable id, so a result can point at it. Items
+ * that already have one keep it; new ones take the next number not in use, so
+ * removing a step and adding another never hands the new one an old id.
+ */
 export function withIds(checklist: z.infer<typeof ChecklistSchema>): Checklist {
-  const name = (prefix: string, index: number, id?: string) => id ?? `${prefix}${index + 1}`;
-  return {
-    mustSay: checklist.mustSay.map((item, i) => ({ ...item, id: name("s", i, item.id) })),
-    mustNotSay: checklist.mustNotSay.map((item, i) => ({ ...item, id: name("n", i, item.id) })),
-    tone: checklist.tone,
+  const name = (prefix: string, items: { id?: string; text: string; source?: string }[]) => {
+    const taken = new Set(items.map((item) => item.id).filter(Boolean));
+    let next = 1;
+    return items.map((item) => {
+      if (item.id && taken.has(item.id)) {
+        taken.delete(item.id); // a repeated id only counts once
+        return { ...item, id: item.id };
+      }
+      while (items.some((other) => other.id === `${prefix}${next}`)) next++;
+      return { ...item, id: `${prefix}${next++}` };
+    });
   };
+  return { mustSay: name("s", checklist.mustSay), mustNotSay: name("n", checklist.mustNotSay), tone: checklist.tone };
 }
 
 export function readScenarioInput(body: unknown): ScenarioInput {

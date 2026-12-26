@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, Eye, PhoneCall } from "lucide-react";
+import { BarChart3, Eye, PhoneCall, Settings2 } from "lucide-react";
 import { DIFFICULTY, fetchMyAssignments, fetchOrgSeat, OrgApiError, type AssignedPractice, type OrgSeat } from "@/lib/org-api";
 
 /**
@@ -33,10 +33,16 @@ export function OrgHome() {
       </header>
 
       {leads && (
-        <Link to="/app/empresa/panel" className="focus-ring flex items-center gap-3 rounded-xl bg-surface-lift p-4 text-cream-bright transition-transform active:scale-[0.99]">
-          <BarChart3 aria-hidden className="h-5 w-5 text-accent-text" />
-          <span className="text-sm font-semibold">Ver el panel de mi equipo</span>
-        </Link>
+        <div className="grid grid-cols-2 gap-3">
+          <Link to="/app/empresa/panel" className="focus-ring flex items-center gap-3 rounded-xl bg-surface-lift p-4 text-cream-bright transition-transform active:scale-[0.99]">
+            <BarChart3 aria-hidden className="h-5 w-5 text-accent-text" />
+            <span className="text-sm font-semibold">Panel</span>
+          </Link>
+          <Link to="/app/empresa/gestion" className="focus-ring flex items-center gap-3 rounded-xl bg-surface-lift p-4 text-cream-bright transition-transform active:scale-[0.99]">
+            <Settings2 aria-hidden className="h-5 w-5 text-accent-text" />
+            <span className="text-sm font-semibold">Gestión</span>
+          </Link>
+        </div>
       )}
 
       <p className="flex gap-2 text-xs text-cream-faint">

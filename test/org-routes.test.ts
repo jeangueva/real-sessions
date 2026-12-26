@@ -178,3 +178,14 @@ describe("saved scenarios and assignments", () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe("checklist ids", () => {
+  it("never reuses an id when a step is removed and another added", async () => {
+    const { withIds } = await import("../src/training/org-scenarios.js");
+    const result = withIds({ mustSay: [{ id: "s2", text: "segundo" }, { text: "nuevo" }, { id: "s2", text: "copia" }], mustNotSay: [{ text: "x" }], tone: [] });
+    const ids = result.mustSay.map((item) => item.id);
+    expect(ids[0]).toBe("s2");
+    expect(new Set(ids).size).toBe(3);
+    expect(result.mustNotSay[0]!.id).toBe("n1");
+  });
+});

@@ -30,6 +30,8 @@ const OrgHome = lazy(() => import("@/platform/org/OrgHome").then((m) => ({ defau
 const OrgCall = lazy(() => import("@/platform/org/OrgCall").then((m) => ({ default: m.OrgCall })));
 const OrgResult = lazy(() => import("@/platform/org/OrgResult").then((m) => ({ default: m.OrgResult })));
 const OrgPanel = lazy(() => import("@/platform/org/OrgPanel").then((m) => ({ default: m.OrgPanel })));
+const OrgManage = lazy(() => import("@/platform/org/OrgManage").then((m) => ({ default: m.OrgManage })));
+const ScenarioEditor = lazy(() => import("@/platform/org/ScenarioEditor").then((m) => ({ default: m.ScenarioEditor })));
 const AppShell = lazy(() => import("@/platform/AppShell").then((m) => ({ default: m.AppShell })));
 const SessionSetup = lazy(() => import("@/platform/SessionSetup").then((m) => ({ default: m.SessionSetup })));
 const LiveInterview = lazy(() => import("@/platform/LiveInterview").then((m) => ({ default: m.LiveInterview })));
@@ -170,6 +172,8 @@ export function App() {
           <Route path="empresa/llamada/:assignmentId" element={<Suspense fallback={null}><OrgCall /></Suspense>} />
           <Route path="empresa/resultado/:id" element={<Suspense fallback={null}><OrgResult /></Suspense>} />
           <Route path="empresa/panel" element={<Suspense fallback={null}><OrgPanel /></Suspense>} />
+          <Route path="empresa/gestion" element={<Suspense fallback={null}><OrgManage /></Suspense>} />
+          <Route path="empresa/escenarios/:id" element={<Suspense fallback={null}><ScenarioEditor /></Suspense>} />
           <Route path="training/custom" element={<Suspense fallback={null}><CustomScenario /></Suspense>} />
           <Route path="training/education" element={<Suspense fallback={null}><TrainingConversations domain="education" /></Suspense>} />
           <Route path="training/professional" element={<Suspense fallback={null}><TrainingConversations domain="professional" /></Suspense>} />
