@@ -100,6 +100,8 @@ export function voiceRates(env: NodeJS.ProcessEnv = process.env) {
       deepgram: rate("USAGE_DEEPGRAM_TTS_USD_PER_1K_CHARS", 0.03),
       azure: rate("USAGE_AZURE_TTS_USD_PER_1K_CHARS", 0.016),
       google: rate("USAGE_GOOGLE_TTS_USD_PER_1K_CHARS", 0.016),
+      wavenet: rate("USAGE_WAVENET_TTS_USD_PER_1K_CHARS", 0.004),
+      kokoro: rate("USAGE_KOKORO_TTS_USD_PER_1K_CHARS", 0.00099),
     } as Record<string, number>,
   };
 }
@@ -197,9 +199,12 @@ export function recordTranscription(seconds: number, owner: string): void {
 }
 
 /** Characters spoken by one vendor, priced at its per-thousand rate. */
-export function recordSpeech(vendor: "deepgram" | "azure" | "google", characters: number): void {
+export type SpeechVendor = "deepgram" | "azure" | "google" | "wavenet" | "kokoro";
+
+export function recordSpeech(vendor: SpeechVendor, characters: number, owner?: string): void {
   if (!(characters > 0)) return;
-  emit({
+  emit(
+    {
     kind: "tts",
     model: vendor,
     inputTokens: 0,
@@ -208,7 +213,9 @@ export function recordSpeech(vendor: "deepgram" | "azure" | "google", characters
     units: characters,
     costUsd: (characters / 1000) * (voiceRates().ttsPer1kChars[vendor] ?? 0),
     estimated: true,
-  });
+    },
+    owner,
+  );
 }
 
 const METERED = Symbol("metered");

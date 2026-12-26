@@ -47,6 +47,30 @@ export function googleVoiceFor(personaId: string, languageId: string): { name: s
   return null;
 }
 
+/**
+ * WaveNet, Google's cheap tier (4 million characters free a month): the
+ * fallback behind Kokoro in the company line, and the voice for a language
+ * Kokoro does not pass the listening test in. A woman's and a man's voice per
+ * language; Spanish is the US Latin American one.
+ */
+const WAVENET: Record<string, { code: string; female: string; male: string }> = {
+  es: { code: "es-US", female: "es-US-Wavenet-A", male: "es-US-Wavenet-B" },
+  en: { code: "en-US", female: "en-US-Wavenet-F", male: "en-US-Wavenet-D" },
+  pt: { code: "pt-BR", female: "pt-BR-Wavenet-A", male: "pt-BR-Wavenet-B" },
+  it: { code: "it-IT", female: "it-IT-Wavenet-A", male: "it-IT-Wavenet-C" },
+  fr: { code: "fr-FR", female: "fr-FR-Wavenet-A", male: "fr-FR-Wavenet-B" },
+  de: { code: "de-DE", female: "de-DE-Wavenet-A", male: "de-DE-Wavenet-B" },
+  ja: { code: "ja-JP", female: "ja-JP-Wavenet-A", male: "ja-JP-Wavenet-C" },
+  hi: { code: "hi-IN", female: "hi-IN-Wavenet-A", male: "hi-IN-Wavenet-B" },
+  zh: { code: "cmn-CN", female: "cmn-CN-Wavenet-A", male: "cmn-CN-Wavenet-B" },
+  ko: { code: "ko-KR", female: "ko-KR-Wavenet-A", male: "ko-KR-Wavenet-C" },
+};
+
+export function wavenetVoiceFor(male: boolean, languageId: string): { name: string; languageCode: string } | null {
+  const cast = WAVENET[languageId];
+  return cast ? { name: male ? cast.male : cast.female, languageCode: cast.code } : null;
+}
+
 export async function synthesizeGoogle(
   text: string,
   voice: { name: string; languageCode: string },
