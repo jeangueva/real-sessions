@@ -97,7 +97,9 @@ describe("the manager's panel", () => {
     expect(screen.getByText("4 de 5")).toBeInTheDocument();
     expect(screen.getByText("Listo")).toBeInTheDocument();
     expect(screen.getByText("Sin practicar")).toBeInTheDocument();
-    expect(screen.getByText("US$ 0.010")).toBeInTheDocument();
+    // What Mockio pays for a practice is not the customer's business.
+    expect(screen.queryByText(/US\$/)).toBeNull();
+    expect(screen.getByText("Puntaje promedio").nextSibling).toHaveTextContent("82");
     await waitFor(() => expect(screen.getByText(/no guarda el audio/)).toBeInTheDocument());
   });
 });

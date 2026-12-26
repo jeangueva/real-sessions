@@ -9,6 +9,9 @@
  *   DEEPINFRA_API_KEY=… GOOGLE_TTS_API_KEY=… DEEPGRAM_API_KEY=… \
  *     npx tsx scripts/voice-blind-test.ts [out-dir]
  *
+ *   Behind an HTTPS proxy (a cloud session), Node's fetch needs
+ *   NODE_USE_ENV_PROXY=1 to use it.
+ *
  * A provider whose key is missing is skipped and said so; Aura-2 has no
  * Portuguese voice, so Portuguese is a two-way test. Nothing here is used by
  * the app: it only prepares the samples for the decision.
@@ -158,6 +161,7 @@ async function main() {
 
   const key: Record<string, Record<string, string>> = {};
   const sections: string[] = [];
+  let made = 0;
   for (const lang of Object.keys(PHRASES) as Lang[]) {
     const rows: string[] = [];
     for (const [i, phrase] of PHRASES[lang].entries()) {
@@ -184,9 +188,16 @@ async function main() {
         );
       }
       rows.push(`<li><p>“${phrase}”</p>${players.join("")}</li>`);
+      made += clips.length;
       console.log(`${id}: ${clips.length} clips`);
     }
     sections.push(`<h2>${LANG_NAME[lang]}</h2><ol>${rows.join("")}</ol>`);
+  }
+
+  // Nothing to listen to is a failure, not a page of empty players.
+  if (made === 0) {
+    console.error("\nNo provider produced audio. Check the keys and balances above.");
+    process.exit(1);
   }
 
   await writeFile(join(out, "answer-key.json"), JSON.stringify(key, null, 2));

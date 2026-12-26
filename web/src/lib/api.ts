@@ -1910,13 +1910,17 @@ export function fetchPresence(sessionId: string) {
 
 /** The institutions page's form. Public: the person asking has no account. */
 export function sendB2bLead(input: {
+  /** "company" for the /empresas form; a school otherwise. */
+  kind?: "school" | "company";
+  /** A company's line of business. */
+  line?: string;
   name: string;
   email: string;
   institution: string;
   role: string;
   country: string;
   students: string;
-  platform: string;
+  platform?: string;
   message: string;
 }) {
   return request<{ ok: true }>("/api/b2b/lead", {

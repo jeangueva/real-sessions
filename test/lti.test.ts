@@ -174,6 +174,18 @@ describe("the routes", () => {
     expect(sent.status).toBe(201);
   });
 
+  it("takes a call centre's details from /empresas and names it a company", async () => {
+    const sent = await api.call(
+      "/api/b2b/lead",
+      post({ kind: "company", line: "cobranzas", name: "Carla Ruiz", email: "carla@cobranzas.pe", institution: "Cobranzas Andinas", students: 40 }),
+    );
+    expect(sent.status).toBe(201);
+    const mail = api.mailer.sent.at(-1)!;
+    expect(mail.subject).toBe("Empresa interesada — Cobranzas Andinas");
+    expect(mail.text).toContain("Línea: cobranzas");
+    expect(mail.text).toContain("Agentes: 40");
+  });
+
   it("keeps how an affiliate wants to be paid", async () => {
     await api.authenticate();
     expect((await api.call("/api/advisor/payout", { ...post({ method: "yape" }), method: "PUT" })).status).toBe(404);

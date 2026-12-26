@@ -25,8 +25,6 @@ export function OrgPanel() {
       .catch((caught) => setError(caught instanceof OrgApiError ? caught.message : "No se pudo cargar el panel."));
   }, [days]);
 
-  const names = new Map(panel?.people.map((person) => [person.studentId, personName(person.name, person.studentId)]) ?? []);
-
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-10 pt-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -43,13 +41,28 @@ export function OrgPanel() {
       </header>
       {error && <p role="alert" className="text-sm text-step-text">{error}</p>}
 
-      {panel && (
-        <>
+      {panel && <PanelView panel={panel} resultLink={(id) => `/app/empresa/resultado/${id}`} />}
+    </main>
+  );
+}
+
+/** Every practice's score averaged, weighting each person by how often they practised. */
+function average(panel: Panel): number | null {
+  const done = panel.people.filter((person) => person.averageScore !== null && person.practices > 0);
+  const total = done.reduce((sum, person) => sum + person.practices, 0);
+  return total ? Math.round(done.reduce((sum, person) => sum + person.averageScore! * person.practices, 0) / total) : null;
+}
+
+/** The panel itself, drawn from its data: the app and the public demo share it. */
+export function PanelView({ panel, resultLink }: { panel: Panel; resultLink: (id: number) => string }) {
+  const names = new Map(panel.people.map((person) => [person.studentId, personName(person.name, person.studentId)]));
+  return (
+    <>
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Participación">
             <Stat label="Practicaron" value={`${panel.participation.practised} de ${panel.participation.employees}`} />
             <Stat label="Listos para atender" value={`${panel.participation.ready}`} />
             <Stat label="Prácticas" value={`${panel.participation.practices}`} />
-            <Stat label="Costo por práctica" value={panel.cost.perPracticeUsd === null ? "—" : `US$ ${panel.cost.perPracticeUsd.toFixed(3)}`} />
+            <Stat label="Puntaje promedio" value={average(panel) === null ? "—" : String(average(panel))} />
           </section>
 
           <Card className="p-5">
@@ -119,7 +132,7 @@ export function OrgPanel() {
             <ul className="mt-3 flex flex-col divide-y divide-[color:var(--line)]">
               {panel.recent.map((row) => (
                 <li key={row.id}>
-                  <Link to={`/app/empresa/resultado/${row.id}`} className="focus-ring flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <Link to={resultLink(row.id)} className="focus-ring flex items-center justify-between gap-3 py-2.5 text-sm">
                     <span>
                       <span className="text-cream-bright">{names.get(row.ownerId) ?? personName(null, row.ownerId)}</span>
                       <span className="block text-xs text-cream-faint">
@@ -135,8 +148,6 @@ export function OrgPanel() {
             <p className="mt-3 text-xs text-cream-faint">Ves transcripción y puntaje. Mockio no guarda el audio de las llamadas.</p>
           </Card>
         </>
-      )}
-    </main>
   );
 }
 
