@@ -21,3 +21,28 @@ describe("a school's cohort", () => {
     expect(seatHeld({ ...school, expiresAt: new Date(Date.now() - 1000).toISOString() }, members, "ana")).toBe(false);
   });
 });
+
+describe("a company's workspace", () => {
+  it("keeps roles and teams on its members", async () => {
+    const store = createInstitutionStore(null);
+    const company = await store.create({
+      name: "Cobranzas Andinas",
+      kind: "company",
+      domain: "cobranzasandinas.pe",
+      ownerId: "jefa",
+      seats: 30,
+      creditsPerStudent: 1,
+      rubric: null,
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    expect(company.kind).toBe("company");
+    await store.join("jefa", company.code, { role: "admin" });
+    await store.join("agente", company.code, { role: "employee", teamId: 7, email: "agente@cobranzasandinas.pe" });
+    expect((await store.membership("agente"))?.role).toBe("employee");
+    await store.updateMember("agente", { teamId: 8 });
+    expect(await store.membership("agente")).toMatchObject({ role: "employee", teamId: 8 });
+    await store.updateMember("agente", { role: "manager" });
+    expect(await store.membership("agente")).toMatchObject({ role: "manager", teamId: 8 });
+    expect(await store.updateMember("nadie", { role: "admin" })).toBeNull();
+  });
+});

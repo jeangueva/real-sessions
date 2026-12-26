@@ -374,7 +374,8 @@ async function sponsorship(studentId: string): Promise<{
   const membership = await INSTITUTIONS.membership(studentId);
   if (membership) {
     const institution = await INSTITUTIONS.byCode(membership.code);
-    if (institution && seatHeld(institution, await INSTITUTIONS.members(institution.code), studentId)) {
+    // A company's staff train for work; they are not given a school's defences.
+    if (institution && institution.kind !== "company" && seatHeld(institution, await INSTITUTIONS.members(institution.code), studentId)) {
       return {
         kind: "institution",
         name: institution.name,

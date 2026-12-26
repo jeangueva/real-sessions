@@ -17,6 +17,9 @@ export interface ConversationResult {
   /** 0–100, or null when the coach gave none. */
   score: number | null;
   feedback: unknown;
+  /** Set when the practice was done for a company: it stays in that space. */
+  orgCode?: string | null;
+  orgScenarioId?: number | null;
 }
 
 export interface ResultPoint {
@@ -53,16 +56,16 @@ class PostgresResultStore implements ConversationResultStore {
   constructor(private readonly pool: DbPool) {}
   async record(owner: string, result: ConversationResult) {
     await this.pool.query(
-      `INSERT INTO conversation_results (owner_id, scenario_key, title, domain, score, feedback)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [owner, result.scenarioKey, result.title, result.domain, result.score, JSON.stringify(result.feedback)],
+      `INSERT INTO conversation_results (owner_id, scenario_key, title, domain, score, feedback, org_code, org_scenario_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [owner, result.scenarioKey, result.title, result.domain, result.score, JSON.stringify(result.feedback), result.orgCode ?? null, result.orgScenarioId ?? null],
     );
   }
   async history(owner: string, scenarioKey: string) {
     const { rows } = await this.pool.query(
       `SELECT score, created_at FROM (
          SELECT score, created_at FROM conversation_results
-          WHERE owner_id = $1 AND scenario_key = $2 ORDER BY created_at DESC LIMIT 20
+          WHERE owner_id = $1 AND scenario_key = $2 AND org_code IS NULL ORDER BY created_at DESC LIMIT 20
        ) recent ORDER BY created_at ASC`,
       [owner, scenarioKey],
     );
@@ -73,7 +76,7 @@ class PostgresResultStore implements ConversationResultStore {
       `SELECT scenario_key, max(title) AS title, max(domain) AS domain, count(*)::int AS attempts,
               max(score) AS best, max(created_at) AS last_at,
               (array_agg(score ORDER BY created_at DESC))[1] AS last
-         FROM conversation_results WHERE owner_id = $1
+         FROM conversation_results WHERE owner_id = $1 AND org_code IS NULL
         GROUP BY scenario_key ORDER BY last_at DESC LIMIT 50`,
       [owner],
     );
@@ -96,13 +99,13 @@ export class MemoryResultStore implements ConversationResultStore {
   }
   async history(owner: string, scenarioKey: string) {
     return this.rows
-      .filter((row) => row.owner === owner && row.scenarioKey === scenarioKey)
+      .filter((row) => row.owner === owner && row.scenarioKey === scenarioKey && !row.orgCode)
       .slice(-20)
       .map((row) => ({ score: row.score, at: row.at }));
   }
   async progress(owner: string) {
     const byKey = new Map<string, ScenarioProgress>();
-    for (const row of this.rows.filter((entry) => entry.owner === owner)) {
+    for (const row of this.rows.filter((entry) => entry.owner === owner && !entry.orgCode)) {
       const prev = byKey.get(row.scenarioKey);
       const scores = [prev?.best ?? null, row.score].filter((value): value is number => value !== null);
       byKey.set(row.scenarioKey, {

@@ -136,7 +136,8 @@ export function renderApp(payload: unknown, viewer: string): string {
         <div class="page-head"><div><h1>Sustentación</h1><p class="dim small">Tesis, ensayos, packs vendidos y lo que se debe a los asesores.</p></div></div>
         <div class="grid" id="defense-kpis"></div>
         <div class="page-head"><h2 class="small dim">Instituciones</h2>
-          <button class="btn" id="new-institution" type="button">${icon("plus")}Nueva institución</button></div>
+          <span><button class="btn" id="new-company" type="button">${icon("plus")}Nueva empresa</button>
+          <button class="btn" id="new-institution" type="button">${icon("plus")}Nueva institución</button></span></div>
         <div class="table-wrap cards"><table><thead><tr><th>Institución</th><th>Código</th><th class="r">Alumnos</th><th class="r">Sust./alumno</th><th>Vence</th><th>Coordinador</th></tr></thead><tbody id="institutions-body"></tbody></table></div>
         <div class="page-head"><h2 class="small dim">Plataformas conectadas (LTI 1.3)</h2>
           <button class="btn" id="new-lti" type="button">${icon("plus")}Conectar plataforma</button></div>

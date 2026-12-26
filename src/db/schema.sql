@@ -641,3 +641,62 @@ CREATE TABLE IF NOT EXISTS conversation_results (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS conversation_results_owner_idx ON conversation_results (owner_id, scenario_key, created_at);
+
+-- Mockio for companies (phase 0). A company is an institution of kind
+-- 'company': the same code, seats and expiry, with roles and teams on its
+-- members, its own approved scenarios and the practices assigned from them.
+ALTER TABLE institutions ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'school';
+ALTER TABLE institutions ADD COLUMN IF NOT EXISTS domain TEXT;
+-- 'student' for a school's cohort; 'admin', 'manager' or 'employee' in a company.
+ALTER TABLE institution_members ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'student';
+ALTER TABLE institution_members ADD COLUMN IF NOT EXISTS team_id BIGINT;
+ALTER TABLE institution_members ADD COLUMN IF NOT EXISTS display_name TEXT;
+ALTER TABLE institution_members ADD COLUMN IF NOT EXISTS email TEXT;
+
+CREATE TABLE IF NOT EXISTS org_teams (
+  id           BIGSERIAL PRIMARY KEY,
+  org_code     TEXT NOT NULL,
+  name         TEXT NOT NULL,
+  -- The team's invitation link; rotated when it leaks.
+  invite_token TEXT UNIQUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS org_teams_org_idx ON org_teams (org_code, created_at);
+
+-- A company's scenario: the simulated customer, the goal, and the checklist
+-- it is scored against. Only an approved one reaches employees.
+CREATE TABLE IF NOT EXISTS org_scenarios (
+  id          BIGSERIAL PRIMARY KEY,
+  org_code    TEXT NOT NULL,
+  team_id     BIGINT,
+  title       TEXT NOT NULL,
+  language    TEXT NOT NULL DEFAULT 'es',
+  difficulty  TEXT NOT NULL DEFAULT 'normal',
+  status      TEXT NOT NULL DEFAULT 'draft',
+  template_id TEXT,
+  scenario    JSONB NOT NULL,
+  checklist   JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by  TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS org_scenarios_org_idx ON org_scenarios (org_code, updated_at);
+
+-- A practice assigned to a team: which scenario, by when, how many tries.
+CREATE TABLE IF NOT EXISTS org_assignments (
+  id          BIGSERIAL PRIMARY KEY,
+  org_code    TEXT NOT NULL,
+  scenario_id BIGINT NOT NULL,
+  team_id     BIGINT NOT NULL,
+  due_at      TIMESTAMPTZ,
+  attempts    INTEGER,
+  created_by  TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS org_assignments_team_idx ON org_assignments (org_code, team_id, created_at);
+
+-- A practice done for work stays in the company's space, apart from the
+-- person's own history.
+ALTER TABLE conversation_results ADD COLUMN IF NOT EXISTS org_code TEXT;
+ALTER TABLE conversation_results ADD COLUMN IF NOT EXISTS org_scenario_id BIGINT;
+CREATE INDEX IF NOT EXISTS conversation_results_org_idx ON conversation_results (org_code, created_at) WHERE org_code IS NOT NULL;
