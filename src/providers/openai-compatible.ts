@@ -1,3 +1,4 @@
+import process from "node:process";
 import OpenAI from "openai";
 import { z } from "zod";
 import type {
@@ -81,6 +82,23 @@ export function systemMessage(model: string, system: string): OpenAI.ChatComplet
   };
 }
 
+/**
+ * Which of OpenRouter's endpoints may see a conversation.
+ *
+ * A call centre's practice can carry its customers' data, so by default only
+ * endpoints that neither store nor train on prompts are used
+ * (`data_collection: "deny"`). `REALSESSIONS_OPENROUTER_PRIVACY=zdr` narrows
+ * that to OpenRouter's zero-data-retention endpoints — the stricter promise,
+ * with fewer endpoints per model, so it is one switch rather than the
+ * default. `off` sends nothing and lets the router choose freely.
+ */
+export function openRouterPrivacy(env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+  const mode = (env.REALSESSIONS_OPENROUTER_PRIVACY ?? "deny").trim().toLowerCase();
+  if (mode === "off") return {};
+  if (mode === "zdr") return { data_collection: "deny", zdr: true };
+  return { data_collection: "deny" };
+}
+
 /** Finish reasons meaning the model declined rather than answered. */
 const REFUSAL_REASONS = new Set(["content_filter"]);
 
@@ -125,12 +143,13 @@ export class OpenAICompatibleProvider implements ModelProvider {
     latencyFirst?: boolean,
   ): Record<string, unknown> {
     if (!this.supportsModelFallback) return {};
+    const provider = { ...openRouterPrivacy(), ...(latencyFirst ? { sort: "latency" } : {}) };
     return {
       // Usage accounting: the response carries what the call cost, so the
       // cost report reads the bill instead of guessing it from a price list.
       usage: { include: true },
       ...(fallbacks && fallbacks.length > 0 ? { models: [model, ...fallbacks] } : {}),
-      ...(latencyFirst ? { provider: { sort: "latency" } } : {}),
+      ...(Object.keys(provider).length > 0 ? { provider } : {}),
     };
   }
 

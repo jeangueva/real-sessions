@@ -204,6 +204,8 @@ import { DEFENSE_SCENARIOS, SCENARIOS, scenarioForDegree, soloJurorFor } from ".
 import { createPresenceStore, MAX_FRAME_CHARS, MAX_FRAMES, readPresence, type PresenceStore } from "./presence.js";
 import { kokoroConfigured, kokoroVoiceFor, personaIsMale, synthesizeKokoro } from "./voice/kokoro-tts.js";
 import { speechChain, VENDOR_OF } from "./voice/speech-chain.js";
+import { createOrgStore, type OrgStore } from "./org.js";
+import { orgRoute } from "./org-routes.js";
 import { createInstitutionStore, seatHeld, type InstitutionStore } from "./institutions.js";
 import { COMMISSION_RATE, createAdvisorStore, normalizeCode, type AdvisorStore } from "./advisors.js";
 import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle, wavenetVoiceFor } from "./voice/google-tts.js";
@@ -636,6 +638,7 @@ let PACKS: DefensePackStore;
 let REAL_QUESTIONS: DefenseQuestionStore;
 let ADVISORS: AdvisorStore;
 let INSTITUTIONS: InstitutionStore;
+let ORGS: OrgStore = createOrgStore(null);
 let LTI: LtiStore;
 let LEADS: B2bLeadStore;
 /** The platforms' key sets are read through this; a test supplies its own. */
@@ -680,6 +683,8 @@ export interface ServerDependencies {
   realQuestions?: DefenseQuestionStore;
   advisors?: AdvisorStore;
   institutions?: InstitutionStore;
+  /** A company's teams, scenarios and assignments. */
+  orgs?: OrgStore;
   /** Universities' platforms connected over LTI 1.3. */
   lti?: LtiStore;
   ltiJwks?: JwksFetcher;
@@ -727,6 +732,7 @@ export function configure(deps: ServerDependencies): void {
   REAL_QUESTIONS = deps.realQuestions ?? createDefenseQuestionStore(null);
   ADVISORS = deps.advisors ?? createAdvisorStore(null);
   INSTITUTIONS = deps.institutions ?? createInstitutionStore(null);
+  ORGS = deps.orgs ?? createOrgStore(null);
   LTI = deps.lti ?? createLtiStore(null);
   LTI_JWKS = deps.ltiJwks;
   LEADS = deps.leads ?? createB2bLeadStore(null);
@@ -2787,6 +2793,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (await revoked(identity)) {
     res.setHeader("Set-Cookie", clearCookieHeader(secureCookies));
     return json(res, 401, { error: "Please sign in again." });
+  }
+
+  // The company workspace: roles are checked inside, on every route.
+  if (path.startsWith("/api/org/")) {
+    return orgRoute(req, res, path, { owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited });
   }
 
   // Free practice uses the existing auth, revocation and shared rate limiter.
@@ -5188,6 +5199,7 @@ configure({
   realQuestions: createDefenseQuestionStore(db),
   advisors: createAdvisorStore(db),
   institutions: createInstitutionStore(db),
+  orgs: createOrgStore(db),
   lti: createLtiStore(db),
   leads: createB2bLeadStore(db),
   usage: createUsageStore(db),

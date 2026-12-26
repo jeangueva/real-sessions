@@ -269,3 +269,9 @@ describe("what the interviewer calls you", () => {
     expect(nameFromEmail("joão@work.com")).toBe("João");
   });
 });
+
+describe("what Deepgram may keep", () => {
+  it("opts every live transcription out of its model improvement programme", () => {
+    for (const language of LANGUAGES) expect(new URLSearchParams(liveQuery(language.id)).get("mip_opt_out"), language.id).toBe("true");
+  });
+});

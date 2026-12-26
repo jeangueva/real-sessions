@@ -12,6 +12,8 @@
  * needs no Redis, no Postgres, no API key and no network.
  */
 import { randomUUID } from "node:crypto";
+import { createInstitutionStore, type InstitutionStore } from "../../src/institutions.js";
+import { createOrgStore, type OrgStore } from "../../src/org.js";
 import { createLifecycleStore } from "../../src/lifecycle-store.js";
 import type { AddressInfo } from "node:net";
 import { configure, server } from "../../src/server.js";
@@ -170,7 +172,10 @@ export interface Harness {
    * hour per address and this is called by most of the suite, and a test
    * about interviews should not fail because the registration rules changed.
    */
-  authenticate(): Promise<void>;
+  authenticate(): Promise<string>;
+  /** A company's stores, for arranging its members and teams. */
+  institutions: InstitutionStore;
+  orgs: OrgStore;
   /**
    * Drops the cookie, so the next `authenticate` is a different person.
    *
@@ -196,6 +201,8 @@ export async function startHarness(): Promise<Harness> {
   const plans = createEntitlementStore(null);
   const accounts = createAccountStore(null);
   const lti = createLtiStore(null);
+  const institutions = createInstitutionStore(null);
+  const orgs = createOrgStore(null);
   const ltiKeys = new Map<string, { keys: JsonWebKey[] }>();
 
   // Wrapped so a test can pull the database out from under a request.
@@ -228,6 +235,8 @@ export async function startHarness(): Promise<Harness> {
     provider,
     usage,
     lti,
+    institutions,
+    orgs,
     ltiJwks: async (url: string) => ltiKeys.get(url) ?? { keys: [] },
     /**
      * Stands in for Google.
@@ -319,6 +328,8 @@ export async function startHarness(): Promise<Harness> {
     accounts,
     lti,
     ltiKeys,
+    institutions,
+    orgs,
     call,
     async json(path, init) {
       const response = await call(path, init);
@@ -330,6 +341,7 @@ export async function startHarness(): Promise<Harness> {
       if (!account) throw new Error("harness could not create an account");
       const { token } = issueToken({ id: account.id });
       jar.set("rs_id", token);
+      return account.id;
     },
     async makePremium() {
       // The identity id is not exposed to the client, so this reads it back

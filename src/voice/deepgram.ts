@@ -82,6 +82,9 @@ export function liveQuery(language: string = DEFAULT_LANGUAGE, options: { fallba
     // Fires speech_final at an utterance boundary rather than only on close.
     utterance_end_ms: "1200",
     vad_events: "true",
+    // Out of Deepgram's model improvement programme: the audio is not kept
+    // to train their models. A company's calls are not ours to donate.
+    mip_opt_out: "true",
   });
   return params.toString();
 }
