@@ -700,3 +700,24 @@ CREATE INDEX IF NOT EXISTS org_assignments_team_idx ON org_assignments (org_code
 ALTER TABLE conversation_results ADD COLUMN IF NOT EXISTS org_code TEXT;
 ALTER TABLE conversation_results ADD COLUMN IF NOT EXISTS org_scenario_id BIGINT;
 CREATE INDEX IF NOT EXISTS conversation_results_org_idx ON conversation_results (org_code, created_at) WHERE org_code IS NOT NULL;
+
+-- A company practice: one finished call by an employee on an assigned
+-- scenario, with its checklist result and the transcript the manager reads.
+-- No audio is ever stored. practice_id joins ai_usage.session_id for cost.
+CREATE TABLE IF NOT EXISTS org_practices (
+  id               BIGSERIAL PRIMARY KEY,
+  org_code         TEXT NOT NULL,
+  team_id          BIGINT,
+  owner_id         TEXT NOT NULL,
+  scenario_id      BIGINT NOT NULL,
+  assignment_id    BIGINT,
+  practice_id      TEXT NOT NULL UNIQUE,
+  score            INTEGER NOT NULL,
+  ready            BOOLEAN NOT NULL,
+  words_per_minute INTEGER,
+  evaluation       JSONB NOT NULL,
+  transcript       JSONB NOT NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS org_practices_org_idx ON org_practices (org_code, created_at DESC);
+CREATE INDEX IF NOT EXISTS org_practices_owner_idx ON org_practices (owner_id, scenario_id);

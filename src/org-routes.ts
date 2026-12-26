@@ -9,7 +9,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import type { InstitutionStore } from "./institutions.js";
 import type { OrgStore } from "./org.js";
-import { can, type OrgAction, type OrgSeat } from "./org-access.js";
+import { can } from "./org-access.js";
+import { OrgError, requireCan, seatOf } from "./org-routes-shared.js";
+import { practiceRoute } from "./org-practice-routes.js";
+import type { OrgPracticeStore } from "./org-practice.js";
+
+export { OrgError, seatOf };
 import { RULES } from "./rate-limit.js";
 import type { ModelProvider } from "./providers/index.js";
 import { TrainingError } from "./training/errors.js";
@@ -23,25 +28,7 @@ export interface OrgRouteDeps {
   readJson: (req: IncomingMessage) => Promise<Record<string, unknown>>;
   limited: (res: ServerResponse, key: string, rule: (typeof RULES)[keyof typeof RULES]) => Promise<boolean>;
   provider?: ModelProvider;
-}
-
-export class OrgError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
-
-/** The caller's seat in a company that is still in date, or null. */
-export async function seatOf(owner: string, institutions: InstitutionStore): Promise<OrgSeat | null> {
-  const member = await institutions.membership(owner);
-  if (!member || member.role === "student") return null;
-  const org = await institutions.byCode(member.code);
-  if (!org || org.kind !== "company") return null;
-  return { org, member };
-}
-
-export function requireCan(seat: OrgSeat, action: OrgAction, teamId?: number | null): void {
-  if (!can(seat.member, action, teamId)) throw new OrgError(403, "Tu rol no permite hacer esto.");
+  practices: OrgPracticeStore;
 }
 
 const TeamName = z.object({ name: z.string().trim().min(2).max(80) });
@@ -146,6 +133,8 @@ export async function orgRoute(req: IncomingMessage, res: ServerResponse, path: 
       await institutions.leave(studentId);
       return json(res, 200, { removed: studentId });
     }
+
+    if (await practiceRoute(req, res, path, { ...deps, seat, practices: deps.practices })) return;
 
     if (req.method === "GET" && path === "/api/org/templates") {
       requireCan(seat, "scenarios.edit");

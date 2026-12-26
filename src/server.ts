@@ -207,6 +207,7 @@ import { speechChain, VENDOR_OF } from "./voice/speech-chain.js";
 import { createOrgStore, type OrgStore } from "./org.js";
 import { orgRoute } from "./org-routes.js";
 import { orgInviteRoute } from "./org-invite.js";
+import { createOrgPracticeStore, type OrgPracticeStore } from "./org-practice.js";
 import { createInstitutionStore, seatHeld, type InstitutionStore } from "./institutions.js";
 import { COMMISSION_RATE, createAdvisorStore, normalizeCode, type AdvisorStore } from "./advisors.js";
 import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle, wavenetVoiceFor } from "./voice/google-tts.js";
@@ -240,6 +241,7 @@ import {
   MemoryUsageStore,
   recordSpeech,
   runWithUsage,
+  practiceIdOf,
   setUsageStore,
   tagUsage,
   type UsageStore,
@@ -640,6 +642,7 @@ let REAL_QUESTIONS: DefenseQuestionStore;
 let ADVISORS: AdvisorStore;
 let INSTITUTIONS: InstitutionStore;
 let ORGS: OrgStore = createOrgStore(null);
+let PRACTICES: OrgPracticeStore = createOrgPracticeStore(null);
 let LTI: LtiStore;
 let LEADS: B2bLeadStore;
 /** The platforms' key sets are read through this; a test supplies its own. */
@@ -686,6 +689,8 @@ export interface ServerDependencies {
   institutions?: InstitutionStore;
   /** A company's teams, scenarios and assignments. */
   orgs?: OrgStore;
+  /** Finished company practices, with their checklist results. */
+  practices?: OrgPracticeStore;
   /** Universities' platforms connected over LTI 1.3. */
   lti?: LtiStore;
   ltiJwks?: JwksFetcher;
@@ -734,6 +739,7 @@ export function configure(deps: ServerDependencies): void {
   ADVISORS = deps.advisors ?? createAdvisorStore(null);
   INSTITUTIONS = deps.institutions ?? createInstitutionStore(null);
   ORGS = deps.orgs ?? createOrgStore(null);
+  PRACTICES = deps.practices ?? createOrgPracticeStore(null);
   LTI = deps.lti ?? createLtiStore(null);
   LTI_JWKS = deps.ltiJwks;
   LEADS = deps.leads ?? createB2bLeadStore(null);
@@ -2808,7 +2814,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   // The company workspace: roles are checked inside, on every route.
   if (path.startsWith("/api/org/")) {
-    return orgRoute(req, res, path, { owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited, provider: PROVIDER });
+    return orgRoute(req, res, path, { owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited, provider: PROVIDER, practices: PRACTICES });
   }
 
   // Free practice uses the existing auth, revocation and shared rate limiter.
@@ -3381,7 +3387,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
               : candidate.vendor === "deepgram"
                 ? await synthesize(text, candidate.voice)
                 : await synthesizeGoogle(text, candidate.voice);
-        recordSpeech(VENDOR_OF[candidate.vendor], text.length, identity.id);
+        recordSpeech(VENDOR_OF[candidate.vendor], text.length, identity.id, practiceIdOf(body["practiceId"]));
         res.writeHead(200, {
           "Content-Type": SPEECH_MIME,
           "Content-Length": String(audio.byteLength),
@@ -5211,6 +5217,7 @@ configure({
   advisors: createAdvisorStore(db),
   institutions: createInstitutionStore(db),
   orgs: createOrgStore(db),
+  practices: createOrgPracticeStore(db),
   lti: createLtiStore(db),
   leads: createB2bLeadStore(db),
   usage: createUsageStore(db),
