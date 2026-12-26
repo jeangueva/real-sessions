@@ -725,3 +725,32 @@ CREATE INDEX IF NOT EXISTS org_practices_owner_idx ON org_practices (owner_id, s
 -- The /empresas form writes companies to the same table as schools.
 ALTER TABLE b2b_leads ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'school';
 ALTER TABLE b2b_leads ADD COLUMN IF NOT EXISTS line TEXT;
+
+-- What a company pays (see src/org-billing.ts). A call's minutes run from
+-- its start to the last thing the employee sent; a month's bill is written
+-- the first time anyone looks after the month ends, in Lima time.
+CREATE TABLE IF NOT EXISTS org_calls (
+  practice_id TEXT PRIMARY KEY,
+  org_code    TEXT NOT NULL,
+  owner_id    TEXT NOT NULL,
+  started_at  TIMESTAMPTZ NOT NULL,
+  last_at     TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS org_calls_org_idx ON org_calls (org_code, started_at);
+CREATE TABLE IF NOT EXISTS org_statements (
+  id               BIGSERIAL PRIMARY KEY,
+  org_code         TEXT NOT NULL,
+  month            TEXT NOT NULL,
+  active_employees INTEGER NOT NULL,
+  minutes          INTEGER NOT NULL,
+  subtotal_cents   INTEGER NOT NULL,
+  igv_cents        INTEGER NOT NULL,
+  total_cents      INTEGER NOT NULL,
+  -- 'open', 'paid' or 'waived'.
+  status           TEXT NOT NULL,
+  due_at           TIMESTAMPTZ NOT NULL,
+  paid_at          TIMESTAMPTZ,
+  reference        TEXT,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (org_code, month)
+);

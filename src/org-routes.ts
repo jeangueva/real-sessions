@@ -13,6 +13,8 @@ import { can } from "./org-access.js";
 import { OrgError, requireCan, seatOf } from "./org-routes-shared.js";
 import { practiceRoute } from "./org-practice-routes.js";
 import type { OrgPracticeStore } from "./org-practice.js";
+import type { OrgBillingStore } from "./org-billing.js";
+import { planRoute, type StatementCheckout } from "./org-billing-routes.js";
 
 export { OrgError, seatOf };
 import { RULES } from "./rate-limit.js";
@@ -29,6 +31,10 @@ export interface OrgRouteDeps {
   limited: (res: ServerResponse, key: string, rule: (typeof RULES)[keyof typeof RULES]) => Promise<boolean>;
   provider?: ModelProvider;
   practices: OrgPracticeStore;
+  billing?: OrgBillingStore;
+  checkout?: StatementCheckout;
+  /** The caller's own address, for a payment's receipt. */
+  payerEmail?: string | null;
 }
 
 const TeamName = z.object({ name: z.string().trim().min(2).max(80) });
@@ -135,6 +141,12 @@ export async function orgRoute(req: IncomingMessage, res: ServerResponse, path: 
     }
 
     if (await practiceRoute(req, res, path, { ...deps, seat, practices: deps.practices })) return;
+    if (
+      deps.billing &&
+      (await planRoute(req, res, path, {
+        seat, institutions, billing: deps.billing, checkout: deps.checkout, payerEmail: deps.payerEmail ?? null, json,
+      }))
+    ) return;
 
     if (req.method === "GET" && path === "/api/org/templates") {
       requireCan(seat, "scenarios.edit");

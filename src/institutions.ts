@@ -54,6 +54,8 @@ export interface InstitutionStore {
   byCode(code: string): Promise<Institution | null>;
   ownedBy(ownerId: string): Promise<Institution | null>;
   create(input: CreateInput): Promise<Institution>;
+  /** Every company, newest first: the operator's list. */
+  companies(): Promise<Institution[]>;
   join(studentId: string, code: string, options?: JoinOptions): Promise<InstitutionMember>;
   /** Changes a member's role or team in place; null when they are not a member. */
   updateMember(studentId: string, changes: Pick<JoinOptions, "role" | "teamId">): Promise<InstitutionMember | null>;
@@ -118,6 +120,10 @@ class PostgresInstitutionStore implements InstitutionStore {
     }
     throw new Error("Could not create an institution code.");
   }
+  async companies() {
+    const { rows } = await this.pool.query(`SELECT * FROM institutions WHERE kind = 'company' ORDER BY created_at DESC`);
+    return rows.map(toInstitution);
+  }
   async join(studentId: string, code: string, options: JoinOptions = {}) {
     const { rows } = await this.pool.query(
       `INSERT INTO institution_members (student_id, code, role, team_id, display_name, email) VALUES ($1, $2, $3, $4, $5, $6)
@@ -168,6 +174,9 @@ class MemoryInstitutionStore implements InstitutionStore {
     const row: Institution = { ...input, kind: input.kind ?? "school", domain: input.domain ?? null, code: newAdvisorCode(), createdAt: new Date().toISOString() };
     this.rows.set(row.code, row);
     return row;
+  }
+  async companies() {
+    return [...this.rows.values()].filter((row) => row.kind === "company").reverse();
   }
   async join(studentId: string, code: string, options: JoinOptions = {}) {
     const member: InstitutionMember = {

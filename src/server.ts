@@ -208,6 +208,8 @@ import { createOrgStore, type OrgStore } from "./org.js";
 import { orgRoute } from "./org-routes.js";
 import { orgInviteRoute } from "./org-invite.js";
 import { createOrgPracticeStore, type OrgPracticeStore } from "./org-practice.js";
+import { createOrgBillingStore, type OrgBillingStore } from "./org-billing.js";
+import { isOperator, opsRoute, settleStatementPayment, type StatementCheckout } from "./org-billing-routes.js";
 import { createInstitutionStore, seatHeld, type InstitutionStore } from "./institutions.js";
 import { COMMISSION_RATE, createAdvisorStore, normalizeCode, type AdvisorStore } from "./advisors.js";
 import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle, wavenetVoiceFor } from "./voice/google-tts.js";
@@ -493,6 +495,23 @@ async function realQuestionsBlock(university: string): Promise<string> {
   ].join("\n");
 }
 
+/** A company's bill as a Mercado Pago Checkout Pro link, or nothing while payments are off. */
+function statementCheckout(): StatementCheckout | undefined {
+  if (!mercadoPagoConfigured() || checkoutBlockReason()) return undefined;
+  return async ({ statement, companyName, payerEmail }) => {
+    const created = await createPackPreference({
+      externalReference: `org-statement:${statement.id}`,
+      payerEmail,
+      title: `Mockio para empresas · ${companyName} · ${statement.month}`,
+      amount: statement.totalCents / 100,
+      currency: "PEN",
+      backUrl: `${siteUrl()}/app/empresa/plan`,
+      notificationUrl: `${siteUrl()}/api/billing/webhook?source_news=webhooks`,
+    });
+    return created.initPoint;
+  };
+}
+
 /**
  * Grants a pack for one Mercado Pago payment, after reading it back.
  *
@@ -644,6 +663,7 @@ let ADVISORS: AdvisorStore;
 let INSTITUTIONS: InstitutionStore;
 let ORGS: OrgStore = createOrgStore(null);
 let PRACTICES: OrgPracticeStore = createOrgPracticeStore(null);
+let ORG_BILLING: OrgBillingStore = createOrgBillingStore(null);
 let LTI: LtiStore;
 let LEADS: B2bLeadStore;
 /** The platforms' key sets are read through this; a test supplies its own. */
@@ -692,6 +712,7 @@ export interface ServerDependencies {
   orgs?: OrgStore;
   /** Finished company practices, with their checklist results. */
   practices?: OrgPracticeStore;
+  orgBilling?: OrgBillingStore;
   /** Universities' platforms connected over LTI 1.3. */
   lti?: LtiStore;
   ltiJwks?: JwksFetcher;
@@ -741,6 +762,7 @@ export function configure(deps: ServerDependencies): void {
   INSTITUTIONS = deps.institutions ?? createInstitutionStore(null);
   ORGS = deps.orgs ?? createOrgStore(null);
   PRACTICES = deps.practices ?? createOrgPracticeStore(null);
+  ORG_BILLING = deps.orgBilling ?? createOrgBillingStore(null);
   LTI = deps.lti ?? createLtiStore(null);
   LTI_JWKS = deps.ltiJwks;
   LEADS = deps.leads ?? createB2bLeadStore(null);
@@ -2388,6 +2410,10 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const kind = url.searchParams.get("type") ?? url.searchParams.get("topic");
     if (kind === "payment") {
       try {
+        const payment = await fetchPayment(externalId);
+        if (/^org-statement:/.test(payment.externalReference ?? "")) {
+          return json(res, 200, { ok: true, outcome: await settleStatementPayment(ORG_BILLING, payment) });
+        }
         const outcome = await settlePackPayment(externalId);
         return json(res, 200, { ok: true, outcome });
       } catch (error) {
@@ -2816,7 +2842,27 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   // The company workspace: roles are checked inside, on every route.
   if (path.startsWith("/api/org/")) {
-    return orgRoute(req, res, path, { owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited, provider: PROVIDER, practices: PRACTICES });
+    const payer = req.method === "POST" && path.endsWith("/checkout") ? await ACCOUNTS.findById(identity.id) : null;
+    return orgRoute(req, res, path, {
+      owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited, provider: PROVIDER, practices: PRACTICES,
+      billing: ORG_BILLING, checkout: statementCheckout(), payerEmail: payer?.email ?? null,
+    });
+  }
+
+  // The operator's view of every company: 404 to anyone not on the list.
+  if (path.startsWith("/api/ops/")) {
+    const account = identity.kind === "user" ? await ACCOUNTS.findById(identity.id) : null;
+    if (!isOperator(account ? { email: account.email, emailVerifiedAt: account.emailVerifiedAt ?? null } : null)) {
+      return json(res, 404, { error: "Not found." });
+    }
+    if (req.method !== "GET" && (await limited(res, `ops:${identity.id}`, RULES.answer))) return;
+    return opsRoute(req, res, path, {
+      institutions: INSTITUTIONS,
+      billing: ORG_BILLING,
+      json,
+      readJson,
+      accountFor: async (email) => (await ACCOUNTS.findByEmail(email)) ?? (await ACCOUNTS.create(email, null)) ?? (await ACCOUNTS.findByEmail(email)),
+    });
   }
 
   // Free practice uses the existing auth, revocation and shared rate limiter.
@@ -5222,6 +5268,7 @@ configure({
   institutions: createInstitutionStore(db),
   orgs: createOrgStore(db),
   practices: createOrgPracticeStore(db),
+  orgBilling: createOrgBillingStore(db),
   lti: createLtiStore(db),
   leads: createB2bLeadStore(db),
   usage: createUsageStore(db),

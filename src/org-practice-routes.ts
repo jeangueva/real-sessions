@@ -26,6 +26,8 @@ import { answerConversation, callOf, startCall } from "./training/conversation.j
 import { evaluateCall } from "./training/org-evaluation.js";
 import { tagUsage, usageStore } from "./usage.js";
 import { OrgError, requireCan } from "./org-routes-shared.js";
+import type { OrgBillingStore } from "./org-billing.js";
+import { callsAllowed } from "./org-billing-routes.js";
 
 export interface PracticeRouteDeps {
   owner: string;
@@ -33,6 +35,8 @@ export interface PracticeRouteDeps {
   institutions: InstitutionStore;
   orgs: OrgStore;
   practices: OrgPracticeStore;
+  /** Meters call minutes and holds calls while a bill is past due. */
+  billing?: OrgBillingStore;
   provider?: ModelProvider;
   json: (res: ServerResponse, status: number, data: unknown) => void;
   readJson: (req: IncomingMessage) => Promise<Record<string, unknown>>;
@@ -126,6 +130,9 @@ export async function practiceRoute(req: IncomingMessage, res: ServerResponse, p
     if (assignment.attempts !== null && (await practices.attempts(code, owner, scenario.id)) >= assignment.attempts) {
       throw new OrgError(409, "Ya usaste todos los intentos de esta práctica.");
     }
+    if (deps.billing && !(await callsAllowed(deps.billing, seat.org))) {
+      throw new OrgError(402, "Tu empresa tiene un pago pendiente. Avísale a tu administrador para seguir practicando.");
+    }
     const practiceId = newPracticeId();
     tagUsage({ sessionId: practiceId, feature: "org-practice" });
     const view = await startCall(
@@ -137,6 +144,7 @@ export async function practiceRoute(req: IncomingMessage, res: ServerResponse, p
       { language: scenario.language as never, difficulty: scenario.difficulty },
       deps.provider,
     );
+    await deps.billing?.callStarted({ practiceId, orgCode: code, ownerId: owner });
     json(res, 201, { ...view, practiceId, scenario: brief(scenario) });
     return true;
   }
@@ -148,6 +156,7 @@ export async function practiceRoute(req: IncomingMessage, res: ServerResponse, p
     const call = callOf(owner, token);
     if (!call || call.call.orgCode !== code) throw new OrgError(404, "Esta llamada venció. Empieza una nueva.");
     tagUsage({ sessionId: call.call.practiceId, feature: "org-practice" });
+    await deps.billing?.callTouched(call.call.practiceId);
     json(res, 200, await answerConversation(owner, token, answer, deps.provider));
     return true;
   }
@@ -158,6 +167,7 @@ export async function practiceRoute(req: IncomingMessage, res: ServerResponse, p
     const { token, spokenSeconds } = Finish.parse(await deps.readJson(req));
     const call = callOf(owner, token);
     if (!call || call.call.orgCode !== code) throw new OrgError(404, "Esta llamada venció. Empieza una nueva.");
+    await deps.billing?.callTouched(call.call.practiceId);
     const already = (await practices.list(code, { ownerId: owner, scenarioId: call.call.scenarioId })).find(
       (practice) => practice.practiceId === call.call.practiceId,
     );
