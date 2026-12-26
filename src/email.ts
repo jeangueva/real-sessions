@@ -151,6 +151,18 @@ export function verifyEmail(email: string, url: string): EmailMessage {
   });
 }
 
+/** The 6-digit code an employee types to enter their company's Mockio. */
+export function orgCodeEmail(email: string, code: string, company: string): EmailMessage {
+  return compose(email, `${code} es tu código para entrar a Mockio`, {
+    heading: `Tu código: ${code}`,
+    body: [
+      `${company} te invitó a practicar llamadas en Mockio.`,
+      "Escribe este código en la pantalla donde lo pediste. Vence en 10 minutos.",
+    ],
+    footnote: "Si no pediste este código, ignora este correo: nadie entra sin él.",
+  });
+}
+
 export function resetEmail(email: string, url: string): EmailMessage {
   return compose(email, "Reset your Mockio password", {
     heading: "Reset your password",

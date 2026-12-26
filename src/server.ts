@@ -206,6 +206,7 @@ import { kokoroConfigured, kokoroVoiceFor, personaIsMale, synthesizeKokoro } fro
 import { speechChain, VENDOR_OF } from "./voice/speech-chain.js";
 import { createOrgStore, type OrgStore } from "./org.js";
 import { orgRoute } from "./org-routes.js";
+import { orgInviteRoute } from "./org-invite.js";
 import { createInstitutionStore, seatHeld, type InstitutionStore } from "./institutions.js";
 import { COMMISSION_RATE, createAdvisorStore, normalizeCode, type AdvisorStore } from "./advisors.js";
 import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle, wavenetVoiceFor } from "./voice/google-tts.js";
@@ -1935,6 +1936,16 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const { token } = issueToken({ id: accountId });
     res.setHeader("Set-Cookie", cookieHeader(token, secureCookies, "user"));
   };
+
+  // An employee's way in, from their team's invitation link: in front of the
+  // identity gate, because they have no account yet.
+  if (path.startsWith("/api/org/invite/")) {
+    const handled = await orgInviteRoute(req, res, path, {
+      accounts: ACCOUNTS, institutions: INSTITUTIONS, orgs: ORGS, ip: clientIp(req),
+      json, readJson, limited, deliver, normalizeEmail, signIn,
+    });
+    if (handled) return;
+  }
 
   if (req.method === "POST" && path === "/api/accounts") {
     if (await limited(res, `signup:${clientIp(req)}`, RULES.signup)) return;
