@@ -43,6 +43,13 @@ export interface SpeechTimings {
  */
 const SILENCE_MS = 2000;
 
+/**
+ * How long an open microphone waits for a first word before closing itself.
+ * Live transcription is billed by the second the line is open, silence
+ * included, and a phone left on a desk would otherwise run up a whole session.
+ */
+export const IDLE_MIC_MS = 45_000;
+
 export function useVoice({
   enabled,
   onFinalAnswer,
@@ -182,6 +189,7 @@ export function useVoice({
   useEffect(() => {
     return () => {
       window.clearTimeout(silence.current);
+      window.clearTimeout(idle.current);
       input.stop();
       outputRef.current.cancel();
     };
@@ -194,6 +202,11 @@ export function useVoice({
    */
   const juror = useRef<string | null>(null);
 
+  /** Bumped whenever a turn is abandoned, so its late callbacks are ignored. */
+  const turn = useRef(0);
+  /** Closes a microphone left open with nobody speaking. */
+  const idle = useRef<number | undefined>(undefined);
+
   const enqueue = useCallback(
     (raw: string) => {
       const opened = splitJuror(raw).juror;
@@ -203,6 +216,16 @@ export function useVoice({
       // turn comes, so the round trip overlaps with the sentence still
       // playing. Without this every sentence boundary is a half-second gap.
       if (outstanding.current > 0) outputRef.current.prime?.(phrase);
+      // The microphone closes while the interviewer talks. Left open it hears
+      // the speaker, and live transcription is billed for every second the
+      // connection stays up. Whatever it caught is dropped, not submitted.
+      if (input.listening) {
+        turn.current += 1;
+        window.clearTimeout(silence.current);
+        window.clearTimeout(idle.current);
+        input.stop();
+        setListening(false);
+      }
       outstanding.current += 1;
       setSpeaking(true);
       queue.current = queue.current
@@ -219,7 +242,7 @@ export function useVoice({
           }
         });
     },
-    [since],
+    [since, input],
   );
 
   const startListening = useCallback(() => {
@@ -249,7 +272,15 @@ export function useVoice({
      * learning is worse than waiting an extra beat — and this product's
      * whole audience is people pausing to find words in English.
      */
+    const mine = ++turn.current;
+    // Nobody spoke for a long while: close the line rather than pay for it.
+    window.clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => {
+      if (turn.current === mine) input.stop();
+    }, IDLE_MIC_MS);
+
     const hush = () => {
+      window.clearTimeout(idle.current);
       window.clearTimeout(silence.current);
       silence.current = window.setTimeout(() => {
         input.stop();
@@ -258,16 +289,21 @@ export function useVoice({
 
     input.start({
       onInterim: (text) => {
+        if (turn.current !== mine) return;
         setTranscript(text);
         if (text.trim() !== "") hush();
       },
       onFinal: (text) => {
+        window.clearTimeout(idle.current);
+        if (turn.current !== mine) return;
         window.clearTimeout(silence.current);
         setListening(false);
         marks.current.answerEndedMs = since();
         if (text.trim() !== "") onFinalAnswer(text.trim());
       },
       onError: (message) => {
+        window.clearTimeout(idle.current);
+        if (turn.current !== mine) return;
         window.clearTimeout(silence.current);
         setError(message);
         setListening(false);

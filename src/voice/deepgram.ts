@@ -49,19 +49,29 @@ export function deepgramConfigured(): boolean {
  * default of 10ms cuts people off mid-thought; interviews are full of pauses
  * for thinking, so this is set long and deliberately.
  */
-export function liveQuery(language: string = DEFAULT_LANGUAGE): string {
+/**
+ * Nova-3's multilingual mode hears these together, so an agent who drops an
+ * English word into a Spanish call is still transcribed. Off by default:
+ * monolingual is the more accurate of the two, and it is one switch away.
+ */
+const MULTILINGUAL = new Set(["en", "es", "fr", "de", "hi", "pt", "ja", "it"]);
+
+export function liveQuery(language: string = DEFAULT_LANGUAGE, options: { fallback?: boolean } = {}): string {
   /**
    * The model follows the language, not the other way round.
    *
-   * Nova-3 is English-only on this account — checked against Deepgram's model
-   * list — so a Spanish interview transcribed with it would return confident
-   * English nonsense rather than an error. Nova-2 covers es and pt-BR, which
-   * is the trade: an older model that hears the right language.
+   * Nova-3 hears English, Spanish, French, Portuguese, German, Italian,
+   * Japanese and Hindi; the rest stay on Nova-2. Where an account refuses
+   * Nova-3 for a language, the handshake fails and `openDeepgram` retries
+   * with the language's fallback, so a refusal costs one round trip rather
+   * than the whole voice.
    */
   const chosen = findLanguage(language);
+  const model = options.fallback && chosen.sttFallback ? chosen.sttFallback : chosen.sttModel;
+  const multi = model === "nova-3" && process.env.REALSESSIONS_STT_MULTILINGUAL === "1" && MULTILINGUAL.has(chosen.id);
   const params = new URLSearchParams({
-    model: chosen.sttModel,
-    language: chosen.stt,
+    model,
+    language: multi ? "multi" : chosen.stt,
     // Sent as-is by MediaRecorder; Deepgram detects the container itself.
     encoding: "opus",
     smart_format: "true",
@@ -98,11 +108,8 @@ export function openDeepgram(handlers: DeepgramHandlers): DeepgramSocket {
   const key = process.env.DEEPGRAM_API_KEY;
   if (!key) throw new Error("DEEPGRAM_API_KEY is not set.");
 
-  const socket = new WebSocket(
-    `wss://api.deepgram.com/v1/listen?${liveQuery(handlers.language)}`,
-    {
-    headers: { Authorization: `Token ${key}` },
-  });
+  const canFallBack = Boolean(findLanguage(handlers.language ?? DEFAULT_LANGUAGE).sttFallback);
+  let socket = dial(key, liveQuery(handlers.language));
 
   /**
    * Audio that arrived before the upstream socket finished connecting.
@@ -115,33 +122,60 @@ export function openDeepgram(handlers: DeepgramHandlers): DeepgramSocket {
   const pending: Buffer[] = [];
   let open = false;
 
-  socket.on("open", () => {
-    open = true;
-    for (const chunk of pending) socket.send(chunk);
-    pending.length = 0;
-  });
+  /**
+   * Listeners for one upstream socket. A refusal at the handshake — Deepgram
+   * answering 400 to a model it will not run for this language — redials once
+   * with the fallback model, keeping the audio already buffered.
+   */
+  let retried = false;
+  const attach = (current: WebSocket) => {
+    current.on("unexpected-response", (_request, response) => {
+      const status = response.statusCode ?? 0;
+      // Handled here, so ws emits nothing else for this socket: quiet it and
+      // drop the half-open request ourselves.
+      current.removeAllListeners();
+      current.on("error", () => undefined);
+      current.terminate();
+      if (!retried && canFallBack && status >= 400 && status < 500 && status !== 401 && status !== 403) {
+        retried = true;
+        socket = dial(key, liveQuery(handlers.language, { fallback: true }));
+        attach(socket);
+        return;
+      }
+      open = false;
+      handlers.onError(`Deepgram refused the connection (${status}).`);
+      handlers.onClose();
+    });
 
-  socket.on("message", (raw) => {
-    let payload: unknown;
-    try {
-      payload = JSON.parse(raw.toString());
-    } catch {
-      // Deepgram only sends JSON on this channel; anything else is a protocol
-      // change we should not guess at.
-      return;
-    }
-    const parsed = readTranscript(payload);
-    if (parsed) handlers.onTranscript(parsed);
-  });
+    current.on("open", () => {
+      open = true;
+      for (const chunk of pending) current.send(chunk);
+      pending.length = 0;
+    });
 
-  socket.on("error", (error: Error) => {
-    handlers.onError(error.message);
-  });
+    current.on("message", (raw) => {
+      let payload: unknown;
+      try {
+        payload = JSON.parse(raw.toString());
+      } catch {
+        // Deepgram only sends JSON on this channel; anything else is a protocol
+        // change we should not guess at.
+        return;
+      }
+      const parsed = readTranscript(payload);
+      if (parsed) handlers.onTranscript(parsed);
+    });
 
-  socket.on("close", () => {
-    open = false;
-    handlers.onClose();
-  });
+    current.on("error", (error: Error) => {
+      handlers.onError(error.message);
+    });
+
+    current.on("close", () => {
+      open = false;
+      handlers.onClose();
+    });
+  };
+  attach(socket);
 
   return {
     get open() {
@@ -170,6 +204,12 @@ export function openDeepgram(handlers: DeepgramHandlers): DeepgramSocket {
       }
     },
   };
+}
+
+function dial(key: string, query: string): WebSocket {
+  return new WebSocket(`wss://api.deepgram.com/v1/listen?${query}`, {
+    headers: { Authorization: `Token ${key}` },
+  });
 }
 
 /**

@@ -113,3 +113,25 @@ describe("a pause ends the turn", () => {
     expect(machine().stops).toBe(after);
   });
 });
+
+describe("the microphone is closed when nobody should be heard", () => {
+  it("closes a line left open with nobody speaking", () => {
+    const { machine, said } = listen();
+    act(() => void vi.advanceTimersByTime(44_000));
+    expect(machine().stops).toBe(0);
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(machine().stops).toBe(1);
+    expect(said).not.toHaveBeenCalled();
+  });
+
+  it("closes while the interviewer speaks, and drops what it overheard", () => {
+    vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(null, { status: 503 }))));
+    const { machine, said, result } = listen();
+    act(() => machine().hear("half a sentence"));
+    act(() => result.current.speakNow("Let me stop you there."));
+    expect(machine().stops).toBe(1);
+    expect(said).not.toHaveBeenCalled();
+    expect(result.current.listening).toBe(false);
+  });
+});
