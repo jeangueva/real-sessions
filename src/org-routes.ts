@@ -11,6 +11,9 @@ import type { InstitutionStore } from "./institutions.js";
 import type { OrgStore } from "./org.js";
 import { can, type OrgAction, type OrgSeat } from "./org-access.js";
 import { RULES } from "./rate-limit.js";
+import type { ModelProvider } from "./providers/index.js";
+import { TrainingError } from "./training/errors.js";
+import { draftOrgScenarios, publicTemplates, readScenarioInput, ScenarioChangeSchema, templateScenarios, withIds } from "./training/org-scenarios.js";
 
 export interface OrgRouteDeps {
   owner: string;
@@ -19,6 +22,7 @@ export interface OrgRouteDeps {
   json: (res: ServerResponse, status: number, data: unknown) => void;
   readJson: (req: IncomingMessage) => Promise<Record<string, unknown>>;
   limited: (res: ServerResponse, key: string, rule: (typeof RULES)[keyof typeof RULES]) => Promise<boolean>;
+  provider?: ModelProvider;
 }
 
 export class OrgError extends Error {
@@ -47,6 +51,17 @@ const MemberChange = z.object({
   teamId: z.number().int().positive().nullable().optional(),
 });
 const MemberRemoval = z.object({ studentId: z.string().min(1).max(200) });
+const FromTemplate = z.object({ templateId: z.string().min(1).max(40), teamId: z.number().int().positive().nullable().default(null) });
+const AssignmentInput = z.object({
+  scenarioId: z.number().int().positive(),
+  teamId: z.number().int().positive(),
+  dueAt: z.string().datetime().nullable().default(null),
+  attempts: z.number().int().min(1).max(50).nullable().default(null),
+});
+
+async function requireTeam(orgs: OrgStore, code: string, teamId: number | null | undefined): Promise<void> {
+  if (teamId && !(await orgs.team(code, teamId))) throw new OrgError(404, "Ese equipo no existe.");
+}
 
 function idIn(path: string, pattern: RegExp): number | null {
   const match = pattern.exec(path);
@@ -132,9 +147,90 @@ export async function orgRoute(req: IncomingMessage, res: ServerResponse, path: 
       return json(res, 200, { removed: studentId });
     }
 
+    if (req.method === "GET" && path === "/api/org/templates") {
+      requireCan(seat, "scenarios.edit");
+      return json(res, 200, { templates: publicTemplates() });
+    }
+
+    if (req.method === "GET" && path === "/api/org/scenarios") {
+      requireCan(seat, "scenarios.edit");
+      // A manager sees their team's scenarios and the company-wide approved ones.
+      const scenarios = (await orgs.scenarios(code)).filter(
+        (scenario) => can(seat.member, "scenarios.edit", scenario.teamId) || (scenario.teamId === null && scenario.status === "approved"),
+      );
+      return json(res, 200, { scenarios });
+    }
+    if (req.method === "POST" && path === "/api/org/scenarios") {
+      const input = readScenarioInput(await deps.readJson(req));
+      requireCan(seat, "scenarios.edit", input.teamId ?? null);
+      await requireTeam(orgs, code, input.teamId);
+      // New scenarios start as drafts whoever writes them: approval is its own step.
+      const scenario = await orgs.createScenario(code, owner, { ...input, status: "draft" });
+      return json(res, 201, { scenario });
+    }
+    if (req.method === "POST" && path === "/api/org/scenarios/from-template") {
+      const { templateId, teamId } = FromTemplate.parse(await deps.readJson(req));
+      requireCan(seat, "scenarios.edit", teamId);
+      await requireTeam(orgs, code, teamId);
+      const created = [];
+      for (const input of templateScenarios(templateId, teamId)) created.push(await orgs.createScenario(code, owner, input));
+      return json(res, 201, { scenarios: created });
+    }
+    if (req.method === "POST" && path === "/api/org/scenarios/draft") {
+      requireCan(seat, "scenarios.edit");
+      if (await deps.limited(res, `org-draft:${owner}`, RULES.evaluation)) return;
+      return json(res, 200, { proposals: await draftOrgScenarios(await deps.readJson(req), deps.provider) });
+    }
+    const scenarioId = req.method === "PATCH" ? idIn(path, /^\/api\/org\/scenarios\/(\d+)$/) : null;
+    if (scenarioId !== null) {
+      const current = await orgs.scenario(code, scenarioId);
+      if (!current) throw new OrgError(404, "Ese escenario no existe.");
+      requireCan(seat, "scenarios.edit", current.teamId);
+      const change = ScenarioChangeSchema.parse(await deps.readJson(req));
+      if (change.teamId !== undefined) {
+        requireCan(seat, "scenarios.edit", change.teamId ?? null);
+        await requireTeam(orgs, code, change.teamId);
+      }
+      // Approving is the administrator's; editing an approved scenario sends
+      // it back to draft, so what employees practise is always what was approved.
+      const edited = Object.keys(change).some((key) => key !== "status");
+      if (change.status === "approved") requireCan(seat, "scenarios.approve", current.teamId);
+      const status = change.status ?? (edited && current.status === "approved" && !can(seat.member, "scenarios.approve") ? "draft" : undefined);
+      const scenario = await orgs.updateScenario(code, scenarioId, {
+        ...change,
+        ...(change.checklist ? { checklist: withIds(change.checklist) } : {}),
+        ...(status ? { status } : {}),
+      } as never);
+      return json(res, 200, { scenario });
+    }
+
+    if (req.method === "GET" && path === "/api/org/assignments") {
+      requireCan(seat, "assignments.manage");
+      const assignments = (await orgs.assignments(code)).filter((row) => can(seat.member, "assignments.manage", row.teamId));
+      return json(res, 200, { assignments });
+    }
+    if (req.method === "POST" && path === "/api/org/assignments") {
+      const input = AssignmentInput.parse(await deps.readJson(req));
+      requireCan(seat, "assignments.manage", input.teamId);
+      await requireTeam(orgs, code, input.teamId);
+      const scenario = await orgs.scenario(code, input.scenarioId);
+      if (!scenario) throw new OrgError(404, "Ese escenario no existe.");
+      if (scenario.status !== "approved") throw new OrgError(409, "Solo se asigna un escenario aprobado.");
+      if (scenario.teamId !== null && scenario.teamId !== input.teamId) throw new OrgError(409, "Ese escenario es de otro equipo.");
+      return json(res, 201, { assignment: await orgs.assign(code, owner, input) });
+    }
+    const unassign = req.method === "DELETE" ? idIn(path, /^\/api\/org\/assignments\/(\d+)$/) : null;
+    if (unassign !== null) {
+      const row = (await orgs.assignments(code)).find((entry) => entry.id === unassign);
+      if (!row) throw new OrgError(404, "Esa asignación no existe.");
+      requireCan(seat, "assignments.manage", row.teamId);
+      await orgs.unassign(code, unassign);
+      return json(res, 200, { removed: unassign });
+    }
+
     throw new OrgError(404, "Ruta de empresa no encontrada.");
   } catch (error) {
-    if (error instanceof OrgError) return json(res, error.status, { error: error.message });
+    if (error instanceof OrgError || error instanceof TrainingError) return json(res, error.status, { error: error.message });
     if (error instanceof z.ZodError) return json(res, 400, { error: "Revisa los datos enviados." });
     throw error;
   }

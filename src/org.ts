@@ -29,6 +29,8 @@ export interface ScenarioBody {
   brief: string;
   /** What the employee must achieve. */
   goal: string;
+  /** The customer's voice: "customer-f" or "customer-m". */
+  persona?: "customer-f" | "customer-m";
 }
 
 /** What the employee is scored against. */

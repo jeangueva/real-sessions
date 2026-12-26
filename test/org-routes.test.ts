@@ -100,3 +100,81 @@ describe("the company routes", () => {
     expect((await api.call("/api/org/members", patch({ studentId: "nadie", role: "employee" }))).status).toBe(404);
   });
 });
+
+describe("saved scenarios and assignments", () => {
+  async function seats() {
+    const org = await company();
+    const ventas = await api.orgs.createTeam(org.code, "Ventas");
+    const reclamos = await api.orgs.createTeam(org.code, "Reclamos");
+    return { org, ventas, reclamos };
+  }
+
+  it("lets a manager start from a template, and only the admin approve", async () => {
+    const { org, ventas } = await seats();
+    const managerId = await api.authenticate();
+    await api.institutions.join(managerId, org.code, { role: "manager", teamId: ventas.id });
+
+    const templates = (await api.json("/api/org/templates")) as { templates: { id: string }[] };
+    expect(templates.templates.map((t) => t.id)).toEqual(["cobranzas", "ventas", "reclamos"]);
+    const made = await api.call("/api/org/scenarios/from-template", post({ templateId: "cobranzas", teamId: ventas.id }));
+    expect(made.status).toBe(201);
+    const { scenarios } = (await made.json()) as { scenarios: { id: number; status: string; checklist: { mustSay: { id: string }[] } }[] };
+    expect(scenarios).toHaveLength(3);
+    expect(scenarios[0]!.status).toBe("draft");
+    expect(scenarios[0]!.checklist.mustSay[0]!.id).toBe("s1");
+
+    const id = scenarios[0]!.id;
+    expect((await api.call(`/api/org/scenarios/${id}`, patch({ status: "approved" }))).status).toBe(403);
+    // A draft cannot be handed out.
+    expect((await api.call("/api/org/assignments", post({ scenarioId: id, teamId: ventas.id }))).status).toBe(409);
+
+    api.forget();
+    const adminId = await api.authenticate();
+    await api.institutions.join(adminId, org.code, { role: "admin" });
+    expect((await api.call(`/api/org/scenarios/${id}`, patch({ status: "approved" }))).status).toBe(200);
+  });
+
+  it("keeps a manager to their own team's scenarios", async () => {
+    const { org, ventas, reclamos } = await seats();
+    const theirs = await api.orgs.createScenario(org.code, "someone", {
+      title: "Reclamo de reclamos", language: "es", difficulty: "normal", teamId: reclamos.id, templateId: null, status: "approved",
+      scenario: { role: "Cliente", brief: "Un reclamo cualquiera de prueba.", goal: "Registrar el reclamo." },
+      checklist: { mustSay: [], mustNotSay: [], tone: [] },
+    });
+    const managerId = await api.authenticate();
+    await api.institutions.join(managerId, org.code, { role: "manager", teamId: ventas.id });
+
+    const listed = (await api.json("/api/org/scenarios")) as { scenarios: { id: number }[] };
+    expect(listed.scenarios.map((s) => s.id)).not.toContain(theirs.id);
+    expect((await api.call(`/api/org/scenarios/${theirs.id}`, patch({ title: "Ahora es mío" }))).status).toBe(403);
+    expect((await api.call("/api/org/assignments", post({ scenarioId: theirs.id, teamId: reclamos.id }))).status).toBe(403);
+    expect((await api.call("/api/org/scenarios/from-template", post({ templateId: "ventas", teamId: reclamos.id }))).status).toBe(403);
+  });
+
+  it("sends an approved scenario back to draft when a manager edits it, and assigns approved ones", async () => {
+    const { org, ventas } = await seats();
+    const approved = await api.orgs.createScenario(org.code, "admin", {
+      title: "Llamada en frío", language: "es", difficulty: "normal", teamId: ventas.id, templateId: null, status: "approved",
+      scenario: { role: "Cliente", brief: "Una llamada en frío de prueba.", goal: "Agendar una llamada." },
+      checklist: { mustSay: [], mustNotSay: [], tone: [] },
+    });
+    const managerId = await api.authenticate();
+    await api.institutions.join(managerId, org.code, { role: "manager", teamId: ventas.id });
+
+    const assigned = await api.call("/api/org/assignments", post({ scenarioId: approved.id, teamId: ventas.id, attempts: 3 }));
+    expect(assigned.status).toBe(201);
+    const listed = (await api.json("/api/org/assignments")) as { assignments: { scenarioId: number }[] };
+    expect(listed.assignments.map((a) => a.scenarioId)).toEqual([approved.id]);
+
+    const edited = (await api.json(`/api/org/scenarios/${approved.id}`, patch({ title: "Llamada en frío (v2)" }))) as { scenario: { status: string } };
+    expect(edited.scenario.status).toBe("draft");
+  });
+
+  it("refuses a scenario with no situation", async () => {
+    const { org } = await seats();
+    const adminId = await api.authenticate();
+    await api.institutions.join(adminId, org.code, { role: "admin" });
+    const response = await api.call("/api/org/scenarios", post({ title: "Vacío", scenario: { role: "x" } }));
+    expect(response.status).toBe(400);
+  });
+});

@@ -2797,7 +2797,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   // The company workspace: roles are checked inside, on every route.
   if (path.startsWith("/api/org/")) {
-    return orgRoute(req, res, path, { owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited });
+    return orgRoute(req, res, path, { owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited, provider: PROVIDER });
   }
 
   // Free practice uses the existing auth, revocation and shared rate limiter.
