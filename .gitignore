@@ -22,3 +22,4 @@ assets/
 
 # macOS keeps a Finder index in every folder it visits.
 .DS_Store
+voice-blind-test/
