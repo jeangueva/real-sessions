@@ -11,7 +11,7 @@
  * with a reason the client can show, and the client falls back to typing. It
  * never throws into the HTTP server or takes the process down.
  */
-import { recordTranscription } from "../usage.js";
+import { practiceIdOf, recordTranscription } from "../usage.js";
 import { fromTrustedProxy } from "../proxy.js";
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import type { IncomingMessage } from "node:http";
@@ -151,11 +151,13 @@ export function attachVoiceGateway(server: Server, deps: GatewayDeps): WebSocket
     // Deepgram bills streaming by the length of the stream, so the cost of
     // a microphone is the time it was open.
     let openedAt: number | null = null;
+    // A company practice names itself, so its microphone time joins its cost.
+    const practiceId = practiceIdOf(new URL(req.url ?? "/", "http://local").searchParams.get("practice"));
 
     const shutdown = (code?: number, reason?: string) => {
       if (closed) return;
       closed = true;
-      if (openedAt !== null) recordTranscription((Date.now() - openedAt) / 1000, identity);
+      if (openedAt !== null) recordTranscription((Date.now() - openedAt) / 1000, identity, practiceId);
       if (idleTimer) clearTimeout(idleTimer);
       upstream?.close();
       const remaining = (openPerIdentity.get(identity) ?? 1) - 1;

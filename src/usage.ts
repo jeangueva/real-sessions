@@ -100,12 +100,16 @@ export function voiceRates(env: NodeJS.ProcessEnv = process.env) {
       deepgram: rate("USAGE_DEEPGRAM_TTS_USD_PER_1K_CHARS", 0.03),
       azure: rate("USAGE_AZURE_TTS_USD_PER_1K_CHARS", 0.016),
       google: rate("USAGE_GOOGLE_TTS_USD_PER_1K_CHARS", 0.016),
+      wavenet: rate("USAGE_WAVENET_TTS_USD_PER_1K_CHARS", 0.004),
+      kokoro: rate("USAGE_KOKORO_TTS_USD_PER_1K_CHARS", 0.00099),
     } as Record<string, number>,
   };
 }
 
 export interface UsageStore {
   record(event: UsageEvent): Promise<void>;
+  /** What each of these sessions or practices has cost so far, in dollars. */
+  costs?(sessionIds: string[]): Promise<Map<string, number>>;
 }
 
 class PostgresUsageStore implements UsageStore {
@@ -130,6 +134,14 @@ class PostgresUsageStore implements UsageStore {
       ],
     );
   }
+  async costs(sessionIds: string[]) {
+    if (sessionIds.length === 0) return new Map<string, number>();
+    const { rows } = await this.pool.query(
+      `SELECT session_id, coalesce(sum(cost_usd), 0)::float AS cost FROM ai_usage WHERE session_id = ANY($1) GROUP BY session_id`,
+      [sessionIds],
+    );
+    return new Map(rows.map((row) => [String(row.session_id), Number(row.cost)]));
+  }
 }
 
 /** Without a database: the last events, enough for a test or a local look. */
@@ -139,6 +151,15 @@ export class MemoryUsageStore implements UsageStore {
     this.events.push(event);
     if (this.events.length > 5_000) this.events.splice(0, this.events.length - 5_000);
   }
+  async costs(sessionIds: string[]) {
+    const wanted = new Set(sessionIds);
+    const totals = new Map<string, number>();
+    for (const event of this.events) {
+      if (!event.sessionId || !wanted.has(event.sessionId)) continue;
+      totals.set(event.sessionId, (totals.get(event.sessionId) ?? 0) + (event.costUsd ?? 0));
+    }
+    return totals;
+  }
 }
 
 export function createUsageStore(pool: DbPool | null): UsageStore {
@@ -147,17 +168,36 @@ export function createUsageStore(pool: DbPool | null): UsageStore {
 
 let sink: UsageStore = new MemoryUsageStore();
 
+/** The store usage is written to, for reading costs back. */
+export function usageStore(): UsageStore {
+  return sink;
+}
+
 export function setUsageStore(store: UsageStore): void {
   sink = store;
 }
 
-function emit(event: Omit<UsageEvent, "feature" | "ownerId" | "sessionId">, owner?: string): void {
+/**
+ * A company practice's id, so every model call, spoken sentence and second of
+ * microphone it used adds up to one cost (`ai_usage.session_id`).
+ */
+export const PRACTICE_ID = /^p_[A-Za-z0-9_-]{16,32}$/;
+
+export function practiceIdOf(value: unknown): string | undefined {
+  return typeof value === "string" && PRACTICE_ID.test(value) ? value : undefined;
+}
+
+function emit(
+  event: Omit<UsageEvent, "feature" | "ownerId" | "sessionId">,
+  owner?: string,
+  overrides: { sessionId?: string; feature?: string } = {},
+): void {
   const ctx = context.getStore();
   const full: UsageEvent = {
     ...event,
-    feature: ctx?.feature ?? "background",
+    feature: overrides.feature ?? ctx?.feature ?? "background",
     ownerId: owner ?? ctx?.ownerId ?? null,
-    sessionId: ctx?.sessionId ?? null,
+    sessionId: overrides.sessionId ?? ctx?.sessionId ?? null,
   };
   void sink.record(full).catch((error: unknown) => {
     console.error("[mockio] usage not recorded:", error instanceof Error ? error.message : error);
@@ -179,7 +219,7 @@ export function recordModelUsage(model: string, usage: ProviderUsage): void {
 }
 
 /** Seconds of microphone streamed to Deepgram, priced at the per-minute rate. */
-export function recordTranscription(seconds: number, owner: string): void {
+export function recordTranscription(seconds: number, owner: string, practiceId?: string): void {
   if (!(seconds > 0)) return;
   emit(
     {
@@ -193,13 +233,17 @@ export function recordTranscription(seconds: number, owner: string): void {
       estimated: true,
     },
     owner,
+    practiceId ? { sessionId: practiceId, feature: "org-practice" } : {},
   );
 }
 
 /** Characters spoken by one vendor, priced at its per-thousand rate. */
-export function recordSpeech(vendor: "deepgram" | "azure" | "google", characters: number): void {
+export type SpeechVendor = "deepgram" | "azure" | "google" | "wavenet" | "kokoro";
+
+export function recordSpeech(vendor: SpeechVendor, characters: number, owner?: string, practiceId?: string): void {
   if (!(characters > 0)) return;
-  emit({
+  emit(
+    {
     kind: "tts",
     model: vendor,
     inputTokens: 0,
@@ -208,7 +252,10 @@ export function recordSpeech(vendor: "deepgram" | "azure" | "google", characters
     units: characters,
     costUsd: (characters / 1000) * (voiceRates().ttsPer1kChars[vendor] ?? 0),
     estimated: true,
-  });
+    },
+    owner,
+    practiceId ? { sessionId: practiceId, feature: "org-practice" } : {},
+  );
 }
 
 const METERED = Symbol("metered");

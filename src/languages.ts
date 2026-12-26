@@ -34,8 +34,14 @@ export interface Language {
   promptLabel: string;
   /** Deepgram's live-transcription language code. */
   stt: string;
-  /** The model to transcribe with. Nova-3 is English-only on this account. */
+  /** The model to transcribe with. */
   sttModel: string;
+  /**
+   * The model to fall back to when Deepgram refuses the first one for this
+   * language at the handshake — an account or region where Nova-3 does not
+   * hear it yet. Absent where there is nothing older to try.
+   */
+  sttFallback?: string;
   /**
    * The Aura voice suffix, or null when the vendor has no voice for it — in
    * which case the browser synthesiser takes over.
@@ -72,7 +78,8 @@ export const LANGUAGES: Language[] = [
     promptLabel: "Spanish",
     // Latin American Spanish rather than Castilian: it is who this is for.
     stt: "es-419",
-    sttModel: "nova-2",
+    sttModel: "nova-3",
+    sttFallback: "nova-2",
     auraSuffix: "es",
     bcp47: "es-419",
     liveStt: true,
@@ -82,7 +89,8 @@ export const LANGUAGES: Language[] = [
     label: "Français",
     promptLabel: "French",
     stt: "fr",
-    sttModel: "nova-2",
+    sttModel: "nova-3",
+    sttFallback: "nova-2",
     auraSuffix: "fr",
     bcp47: "fr-FR",
     liveStt: true,
@@ -92,7 +100,8 @@ export const LANGUAGES: Language[] = [
     label: "Português",
     promptLabel: "Brazilian Portuguese",
     stt: "pt-BR",
-    sttModel: "nova-2",
+    sttModel: "nova-3",
+    sttFallback: "nova-2",
     auraSuffix: null,
     bcp47: "pt-BR",
     caveat:
@@ -101,12 +110,12 @@ export const LANGUAGES: Language[] = [
   },
   // Transcribed by Deepgram's Nova-2, spoken by the browser: Aura's German,
   // Italian and Japanese voices are not cast per interviewer yet.
-  { id: "de", label: "Deutsch", promptLabel: "German", stt: "de", sttModel: "nova-2", auraSuffix: null, bcp47: "de-DE", caveat: BROWSER_VOICE, liveStt: true },
-  { id: "it", label: "Italiano", promptLabel: "Italian", stt: "it", sttModel: "nova-2", auraSuffix: null, bcp47: "it-IT", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "de", label: "Deutsch", promptLabel: "German", stt: "de", sttModel: "nova-3", sttFallback: "nova-2", auraSuffix: null, bcp47: "de-DE", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "it", label: "Italiano", promptLabel: "Italian", stt: "it", sttModel: "nova-3", sttFallback: "nova-2", auraSuffix: null, bcp47: "it-IT", caveat: BROWSER_VOICE, liveStt: true },
   { id: "zh", label: "中文（普通话）", promptLabel: "Mandarin Chinese (Simplified characters)", stt: "zh-CN", sttModel: "nova-2", auraSuffix: null, bcp47: "zh-CN", caveat: BROWSER_VOICE, liveStt: true },
-  { id: "ja", label: "日本語", promptLabel: "Japanese", stt: "ja", sttModel: "nova-2", auraSuffix: null, bcp47: "ja-JP", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "ja", label: "日本語", promptLabel: "Japanese", stt: "ja", sttModel: "nova-3", sttFallback: "nova-2", auraSuffix: null, bcp47: "ja-JP", caveat: BROWSER_VOICE, liveStt: true },
   { id: "ko", label: "한국어", promptLabel: "Korean", stt: "ko", sttModel: "nova-2", auraSuffix: null, bcp47: "ko-KR", caveat: BROWSER_VOICE, liveStt: true },
-  { id: "hi", label: "हिन्दी", promptLabel: "Hindi", stt: "hi", sttModel: "nova-2", auraSuffix: null, bcp47: "hi-IN", caveat: BROWSER_VOICE, liveStt: true },
+  { id: "hi", label: "हिन्दी", promptLabel: "Hindi", stt: "hi", sttModel: "nova-3", sttFallback: "nova-2", auraSuffix: null, bcp47: "hi-IN", caveat: BROWSER_VOICE, liveStt: true },
   // Deepgram's live models do not cover these two: the browser listens too.
   { id: "ar", label: "العربية", promptLabel: "Modern Standard Arabic", stt: "ar", sttModel: "nova-2", auraSuffix: null, bcp47: "ar-SA", caveat: BROWSER_VOICE, liveStt: false },
   { id: "sw", label: "Kiswahili", promptLabel: "Swahili", stt: "sw", sttModel: "nova-2", auraSuffix: null, bcp47: "sw-KE", caveat: BROWSER_VOICE, liveStt: false },

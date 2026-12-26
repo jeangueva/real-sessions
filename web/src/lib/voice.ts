@@ -538,6 +538,8 @@ export function createAuraOutput(
   language = "en",
   /** A thesis jury's country, for its accent. */
   country: string | null = null,
+  /** A company practice, so each spoken sentence joins its cost. */
+  practiceId: string | null = null,
 ): SpeechOutput {
   const fallback = createSpeechOutput(lang, fallbackProfile);
   let degraded = false;
@@ -569,7 +571,7 @@ export function createAuraOutput(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ text, personaId: speaker, language, ...(country ? { country } : {}) }),
+        body: JSON.stringify({ text, personaId: speaker, language, ...(country ? { country } : {}), ...(practiceId ? { practiceId } : {}) }),
       });
       if (!response.ok) return null;
       return await response.blob();

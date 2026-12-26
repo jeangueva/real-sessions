@@ -60,22 +60,29 @@ describe("transcription follows the language", () => {
     expect(query.get("model")).toBe("nova-3");
   });
 
-  it("drops to a model that actually hears Spanish", () => {
-    // Nova-3 is English-only on this account. Sending Spanish to it does not
-    // fail — it returns English words that were never said.
-    const query = new URLSearchParams(liveQuery("es"));
-    expect(query.get("language")).toBe("es-419");
-    expect(query.get("model")).toBe("nova-2");
+  it("hears Spanish, French and Portuguese with Nova-3, and keeps Nova-2 to fall back on", () => {
+    for (const [id, code] of [["es", "es-419"], ["fr", "fr"], ["pt", "pt-BR"]] as const) {
+      const query = new URLSearchParams(liveQuery(id));
+      expect(query.get("language"), id).toBe(code);
+      expect(query.get("model"), id).toBe("nova-3");
+      expect(new URLSearchParams(liveQuery(id, { fallback: true })).get("model"), id).toBe("nova-2");
+    }
   });
 
-  it("does the same for French and Portuguese", () => {
-    const frQuery = new URLSearchParams(liveQuery("fr"));
-    expect(frQuery.get("language")).toBe("fr");
-    expect(frQuery.get("model")).toBe("nova-2");
+  it("keeps the languages Nova-3 does not hear on Nova-2", () => {
+    for (const id of ["zh", "ko"]) expect(new URLSearchParams(liveQuery(id)).get("model"), id).toBe("nova-2");
+  });
 
-    const query = new URLSearchParams(liveQuery("pt"));
-    expect(query.get("language")).toBe("pt-BR");
-    expect(query.get("model")).toBe("nova-2");
+  it("switches to Nova-3's multilingual mode only when asked", () => {
+    expect(new URLSearchParams(liveQuery("es")).get("language")).toBe("es-419");
+    process.env.REALSESSIONS_STT_MULTILINGUAL = "1";
+    try {
+      expect(new URLSearchParams(liveQuery("es")).get("language")).toBe("multi");
+      expect(new URLSearchParams(liveQuery("es", { fallback: true })).get("language")).toBe("es-419");
+      expect(new URLSearchParams(liveQuery("zh")).get("language")).toBe("zh-CN");
+    } finally {
+      delete process.env.REALSESSIONS_STT_MULTILINGUAL;
+    }
   });
 
   it("keeps the endpointing that makes a conversation feel live", () => {
@@ -260,5 +267,11 @@ describe("what the interviewer calls you", () => {
 
   it("keeps accented names intact", () => {
     expect(nameFromEmail("joão@work.com")).toBe("João");
+  });
+});
+
+describe("what Deepgram may keep", () => {
+  it("opts every live transcription out of its model improvement programme", () => {
+    for (const language of LANGUAGES) expect(new URLSearchParams(liveQuery(language.id)).get("mip_opt_out"), language.id).toBe("true");
   });
 });

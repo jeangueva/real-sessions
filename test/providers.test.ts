@@ -78,3 +78,12 @@ describe("the prompt cache", () => {
     expect(systemMessage("anthropic/claude-sonnet-5", "short").content).toBe("short");
   });
 });
+
+describe("what OpenRouter's endpoints may keep", () => {
+  it("refuses endpoints that store or train on prompts, and goes stricter on request", async () => {
+    const { openRouterPrivacy } = await import("../src/providers/openai-compatible.js");
+    expect(openRouterPrivacy({})).toEqual({ data_collection: "deny" });
+    expect(openRouterPrivacy({ REALSESSIONS_OPENROUTER_PRIVACY: "zdr" })).toEqual({ data_collection: "deny", zdr: true });
+    expect(openRouterPrivacy({ REALSESSIONS_OPENROUTER_PRIVACY: "off" })).toEqual({});
+  });
+});

@@ -128,7 +128,8 @@ export async function synthesize(
 
   try {
     const response = await fetch(
-      `https://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}`,
+      // mip_opt_out: kept out of Deepgram's model improvement programme.
+      `https://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}&mip_opt_out=true`,
       {
         method: "POST",
         headers: {

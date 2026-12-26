@@ -57,15 +57,18 @@ export function deepgramInputSupported(): boolean {
 export function voiceSocketUrl(
   location: { protocol: string; host: string },
   language = "en",
+  /** A company practice, so its microphone time joins its cost. */
+  practiceId?: string,
 ): string {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
   // The gateway picks the transcription model from this. Without it a Spanish
   // interview is heard by an English-only model, which returns confident
   // English rather than an error.
-  return `${scheme}//${location.host}/api/voice?language=${encodeURIComponent(language)}`;
+  const practice = practiceId ? `&practice=${encodeURIComponent(practiceId)}` : "";
+  return `${scheme}//${location.host}/api/voice?language=${encodeURIComponent(language)}${practice}`;
 }
 
-export function createDeepgramInput(language = "en"): SpeechInput {
+export function createDeepgramInput(language = "en", practiceId?: string): SpeechInput {
   if (!deepgramInputSupported()) {
     return {
       supported: false,
@@ -132,7 +135,7 @@ export function createDeepgramInput(language = "en"): SpeechInput {
         return;
       }
 
-      const ws = new WebSocket(voiceSocketUrl(window.location, language));
+      const ws = new WebSocket(voiceSocketUrl(window.location, language, practiceId));
       ws.binaryType = "arraybuffer";
       socket = ws;
 

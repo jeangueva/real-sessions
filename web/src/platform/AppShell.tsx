@@ -1,9 +1,11 @@
+import { fetchOrgSeat } from "@/lib/org-api";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ScreenBoundary } from "./ScreenBoundary";
 import { PracticeLanguageMenu } from "./PracticeLanguageMenu";
 import {
   Home,
+  Building2,
   BookOpenCheck,
   Briefcase,
   ClipboardCheck,
@@ -91,8 +93,18 @@ function useSpaceEntries(_space: Space): Entry[] {
   // Three places, whatever is being rehearsed: the box that starts anything,
   // the thesis (the one thing that has tools of its own), and what you have
   // done. Everything else starts from the box.
+  // A company seat adds the company's space; nobody else ever sees it.
+  const [company, setCompany] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetchOrgSeat().then((seat) => live && setCompany(seat.org ? seat.org.name : null));
+    return () => {
+      live = false;
+    };
+  }, []);
   return [
     { to: "/app", label: t("nav.home"), short: t("nav.home"), icon: Home, end: true, tour: "home" },
+    ...(company ? [{ to: "/app/empresa", label: "Mi empresa", short: "Empresa", icon: Building2, end: false, tour: "empresa" }] : []),
     {
       to: thesisPath("ensayar"), label: g.thesis, short: g.thesis, icon: Mic, end: true, tour: "thesis",
       children: [
@@ -178,7 +190,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   /** The live call: immersive on a phone, with its own controls at the bottom. */
-  const inCall = location.pathname.replace(/\/+$/, "") === "/app/session";
+  // A call holds the whole screen: no bar to tap by accident mid-sentence.
+  const inCall = /^\/app\/(session|empresa\/llamada\/\d+)$/.test(location.pathname.replace(/\/+$/, ""));
   const space = useSpace();
   const entries = useSpaceEntries(space);
   /**

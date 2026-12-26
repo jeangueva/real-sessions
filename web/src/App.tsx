@@ -25,6 +25,13 @@ import { DevDataToggle } from "@/platform/DevDataToggle";
  * are the first thing a stranger sees, and a spinner in front of them would
  * trade a smaller download for a slower page.
  */
+const JoinCompany = lazy(() => import("@/platform/org/JoinCompany").then((m) => ({ default: m.JoinCompany })));
+const OrgHome = lazy(() => import("@/platform/org/OrgHome").then((m) => ({ default: m.OrgHome })));
+const OrgCall = lazy(() => import("@/platform/org/OrgCall").then((m) => ({ default: m.OrgCall })));
+const OrgResult = lazy(() => import("@/platform/org/OrgResult").then((m) => ({ default: m.OrgResult })));
+const OrgPanel = lazy(() => import("@/platform/org/OrgPanel").then((m) => ({ default: m.OrgPanel })));
+const OrgManage = lazy(() => import("@/platform/org/OrgManage").then((m) => ({ default: m.OrgManage })));
+const ScenarioEditor = lazy(() => import("@/platform/org/ScenarioEditor").then((m) => ({ default: m.ScenarioEditor })));
 const AppShell = lazy(() => import("@/platform/AppShell").then((m) => ({ default: m.AppShell })));
 const SessionSetup = lazy(() => import("@/platform/SessionSetup").then((m) => ({ default: m.SessionSetup })));
 const LiveInterview = lazy(() => import("@/platform/LiveInterview").then((m) => ({ default: m.LiveInterview })));
@@ -136,6 +143,7 @@ export function App() {
           }
         />
         <Route path="/verify" element={<ConfirmEmail />} />
+        <Route path="/unirse/:token" element={<Suspense fallback={null}><JoinCompany /></Suspense>} />
         {/* Outside the shell: reachable without an account, and linked from
             the footer, the sign-up screen and the payment provider. */}
         <Route path="/privacy" element={<Privacy />} />
@@ -160,6 +168,12 @@ export function App() {
           <Route index element={<WorkspaceHome space="career" />} />
           <Route path="education" element={<Navigate to="/app" replace />} />
           <Route path="professional" element={<Navigate to="/app" replace />} />
+          <Route path="empresa" element={<Suspense fallback={null}><OrgHome /></Suspense>} />
+          <Route path="empresa/llamada/:assignmentId" element={<Suspense fallback={null}><OrgCall /></Suspense>} />
+          <Route path="empresa/resultado/:id" element={<Suspense fallback={null}><OrgResult /></Suspense>} />
+          <Route path="empresa/panel" element={<Suspense fallback={null}><OrgPanel /></Suspense>} />
+          <Route path="empresa/gestion" element={<Suspense fallback={null}><OrgManage /></Suspense>} />
+          <Route path="empresa/escenarios/:id" element={<Suspense fallback={null}><ScenarioEditor /></Suspense>} />
           <Route path="training/custom" element={<Suspense fallback={null}><CustomScenario /></Suspense>} />
           <Route path="training/education" element={<Suspense fallback={null}><TrainingConversations domain="education" /></Suspense>} />
           <Route path="training/professional" element={<Suspense fallback={null}><TrainingConversations domain="professional" /></Suspense>} />

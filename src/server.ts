@@ -202,9 +202,15 @@ import { findFormat, publicFormats } from "./defense-formats.js";
 import { defenseCareer, findCareer, isFamilyId, publicCareerCatalogue, resolveCareer } from "./careers-pe.js";
 import { DEFENSE_SCENARIOS, SCENARIOS, scenarioForDegree, soloJurorFor } from "./prompts/defense.js";
 import { createPresenceStore, MAX_FRAME_CHARS, MAX_FRAMES, readPresence, type PresenceStore } from "./presence.js";
+import { kokoroConfigured, kokoroVoiceFor, personaIsMale, synthesizeKokoro } from "./voice/kokoro-tts.js";
+import { speechChain, VENDOR_OF } from "./voice/speech-chain.js";
+import { createOrgStore, type OrgStore } from "./org.js";
+import { orgRoute } from "./org-routes.js";
+import { orgInviteRoute } from "./org-invite.js";
+import { createOrgPracticeStore, type OrgPracticeStore } from "./org-practice.js";
 import { createInstitutionStore, seatHeld, type InstitutionStore } from "./institutions.js";
 import { COMMISSION_RATE, createAdvisorStore, normalizeCode, type AdvisorStore } from "./advisors.js";
-import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle } from "./voice/google-tts.js";
+import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle, wavenetVoiceFor } from "./voice/google-tts.js";
 import { azureConfigured, azureVoiceFor, synthesizeAzure } from "./voice/azure-tts.js";
 import { createDefenseQuestionStore, universityKey, type DefenseQuestionStore } from "./defense-questions.js";
 import {
@@ -235,6 +241,7 @@ import {
   MemoryUsageStore,
   recordSpeech,
   runWithUsage,
+  practiceIdOf,
   setUsageStore,
   tagUsage,
   type UsageStore,
@@ -374,7 +381,8 @@ async function sponsorship(studentId: string): Promise<{
   const membership = await INSTITUTIONS.membership(studentId);
   if (membership) {
     const institution = await INSTITUTIONS.byCode(membership.code);
-    if (institution && seatHeld(institution, await INSTITUTIONS.members(institution.code), studentId)) {
+    // A company's staff train for work; they are not given a school's defences.
+    if (institution && institution.kind !== "company" && seatHeld(institution, await INSTITUTIONS.members(institution.code), studentId)) {
       return {
         kind: "institution",
         name: institution.name,
@@ -634,6 +642,8 @@ let PACKS: DefensePackStore;
 let REAL_QUESTIONS: DefenseQuestionStore;
 let ADVISORS: AdvisorStore;
 let INSTITUTIONS: InstitutionStore;
+let ORGS: OrgStore = createOrgStore(null);
+let PRACTICES: OrgPracticeStore = createOrgPracticeStore(null);
 let LTI: LtiStore;
 let LEADS: B2bLeadStore;
 /** The platforms' key sets are read through this; a test supplies its own. */
@@ -678,6 +688,10 @@ export interface ServerDependencies {
   realQuestions?: DefenseQuestionStore;
   advisors?: AdvisorStore;
   institutions?: InstitutionStore;
+  /** A company's teams, scenarios and assignments. */
+  orgs?: OrgStore;
+  /** Finished company practices, with their checklist results. */
+  practices?: OrgPracticeStore;
   /** Universities' platforms connected over LTI 1.3. */
   lti?: LtiStore;
   ltiJwks?: JwksFetcher;
@@ -725,6 +739,8 @@ export function configure(deps: ServerDependencies): void {
   REAL_QUESTIONS = deps.realQuestions ?? createDefenseQuestionStore(null);
   ADVISORS = deps.advisors ?? createAdvisorStore(null);
   INSTITUTIONS = deps.institutions ?? createInstitutionStore(null);
+  ORGS = deps.orgs ?? createOrgStore(null);
+  PRACTICES = deps.practices ?? createOrgPracticeStore(null);
   LTI = deps.lti ?? createLtiStore(null);
   LTI_JWKS = deps.ltiJwks;
   LEADS = deps.leads ?? createB2bLeadStore(null);
@@ -1928,6 +1944,16 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.setHeader("Set-Cookie", cookieHeader(token, secureCookies, "user"));
   };
 
+  // An employee's way in, from their team's invitation link: in front of the
+  // identity gate, because they have no account yet.
+  if (path.startsWith("/api/org/invite/")) {
+    const handled = await orgInviteRoute(req, res, path, {
+      accounts: ACCOUNTS, institutions: INSTITUTIONS, orgs: ORGS, ip: clientIp(req),
+      json, readJson, limited, deliver, normalizeEmail, signIn,
+    });
+    if (handled) return;
+  }
+
   if (req.method === "POST" && path === "/api/accounts") {
     if (await limited(res, `signup:${clientIp(req)}`, RULES.signup)) return;
     const body = await readJson(req);
@@ -2439,7 +2465,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // Deliberately in front of the authentication gate: it is asked before the
     // microphone is opened, the answer is identical for everyone, and making
     // it authenticated cost a 401 on the first call of every session.
-    json(res, 200, { live: deepgramConfigured(), speech: ttsConfigured() || googleTtsConfigured() || azureConfigured() });
+    json(res, 200, { live: deepgramConfigured(), speech: ttsConfigured() || googleTtsConfigured() || azureConfigured() || kokoroConfigured() });
     return;
   }
 
@@ -2785,6 +2811,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (await revoked(identity)) {
     res.setHeader("Set-Cookie", clearCookieHeader(secureCookies));
     return json(res, 401, { error: "Please sign in again." });
+  }
+
+  // The company workspace: roles are checked inside, on every route.
+  if (path.startsWith("/api/org/")) {
+    return orgRoute(req, res, path, { owner: identity.id, institutions: INSTITUTIONS, orgs: ORGS, json, readJson, limited, provider: PROVIDER, practices: PRACTICES });
   }
 
   // Free practice uses the existing auth, revocation and shared rate limiter.
@@ -3309,7 +3340,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
    * would leave the interview stuttering into silence.
    */
   if (req.method === "POST" && path === "/api/voice/speak") {
-    if (!ttsConfigured() && !googleTtsConfigured() && !azureConfigured()) {
+    if (!ttsConfigured() && !googleTtsConfigured() && !azureConfigured() && !kokoroConfigured()) {
       return json(res, 503, { error: "Speech is not configured." });
     }
     if (await limited(res, `speech:${identity.id}`, RULES.speech)) return;
@@ -3321,11 +3352,9 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       return json(res, 400, { error: "That phrase is too long to read aloud." });
     }
 
-    const persona = findPersona(
-      typeof body["personaId"] === "string" ? body["personaId"] : null,
-    );
-    // The same person in a different language. Null means the vendor has no
-    // voice for it — Portuguese — and the client speaks through the browser.
+    const personaId = typeof body["personaId"] === "string" ? body["personaId"].slice(0, 40) : null;
+    const persona = findPersona(personaId);
+    // The same person in a different language.
     const spoken = findLanguage(
       typeof body["language"] === "string" ? body["language"] : null,
     );
@@ -3333,69 +3362,53 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // Azure's voice for the country when configured, otherwise the closest
     // Aura has.
     const country = typeof body["country"] === "string" ? body["country"].toUpperCase().slice(0, 3) : null;
-    const azure = country && spoken.id === "es" && azureConfigured() ? azureVoiceFor(persona.id, country) : null;
-    if (azure) {
+    const jury = country && spoken.id === "es" ? juryVoiceFor(persona.id, country) : null;
+    // A company's simulated customer names itself ("customer-f"), so its
+    // voice follows the face rather than the interviewer it falls back to.
+    const castAs = personaId?.startsWith("customer-") ? personaId : persona.id;
+    const chain = speechChain({
+      azure: country && spoken.id === "es" && azureConfigured() ? azureVoiceFor(persona.id, country) : null,
+      kokoroOn: kokoroConfigured(),
+      kokoro: kokoroVoiceFor(castAs, spoken.id),
+      wavenet: googleTtsConfigured() ? wavenetVoiceFor(personaIsMale(castAs), spoken.id) : null,
+      google: googleTtsConfigured() ? googleVoiceFor(persona.id, spoken.id) : null,
+      aura: ttsConfigured() ? (jury ?? voiceFor(persona.id, persona.voice.model, spoken)) : null,
+    });
+    if (chain.length === 0) {
+      return json(res, 409, { error: `No ${spoken.promptLabel} voice is available.` });
+    }
+
+    for (const candidate of chain) {
       try {
-        const audio = await synthesizeAzure(text, azure);
-        recordSpeech("azure", text.length);
+        const audio =
+          candidate.vendor === "azure"
+            ? await synthesizeAzure(text, candidate.voice as Parameters<typeof synthesizeAzure>[1])
+            : candidate.vendor === "kokoro"
+              ? await synthesizeKokoro(text, candidate.voice)
+              : candidate.vendor === "deepgram"
+                ? await synthesize(text, candidate.voice)
+                : await synthesizeGoogle(text, candidate.voice);
+        recordSpeech(VENDOR_OF[candidate.vendor], text.length, identity.id, practiceIdOf(body["practiceId"]));
         res.writeHead(200, {
           "Content-Type": SPEECH_MIME,
           "Content-Length": String(audio.byteLength),
+          // Same phrase, same voice, same bytes — but a transcript is what the
+          // candidate said around it, so this stays out of shared caches.
           "Cache-Control": "private, max-age=3600",
+          // Which voice answered, for the cost of the practice it belongs to.
+          "X-Mockio-Voice": candidate.vendor,
         });
         res.end(Buffer.from(audio));
         return;
       } catch (error) {
-        // Fall through to Aura: a voice without the accent beats silence.
-        console.error("[mockio] azure speak failed:", error);
+        // The next voice: a different voice beats silence. The provider's own
+        // message can carry account detail, so it is logged, not returned.
+        console.error(`[mockio] ${candidate.vendor} speak failed:`, error);
       }
     }
-    const jury = country && spoken.id === "es" ? juryVoiceFor(persona.id, country) : null;
-    const voice = ttsConfigured() ? (jury ?? voiceFor(persona.id, persona.voice.model, spoken)) : null;
-    // A language the main provider does not speak — Portuguese — goes to
-    // Google when it is configured, with a voice cast per persona the same way.
-    const google = !voice && googleTtsConfigured() ? googleVoiceFor(persona.id, spoken.id) : null;
-    if (google) {
-      try {
-        const audio = await synthesizeGoogle(text, google);
-        recordSpeech("google", text.length);
-        res.writeHead(200, {
-          "Content-Type": SPEECH_MIME,
-          "Content-Length": String(audio.byteLength),
-          "Cache-Control": "private, max-age=3600",
-        });
-        res.end(Buffer.from(audio));
-      } catch (error) {
-        console.error("[mockio] google speak failed:", error);
-        json(res, 502, { error: "The voice is unavailable right now." });
-      }
-      return;
-    }
-    if (!voice) {
-      return json(res, 409, {
-        error: `No ${spoken.promptLabel} voice is available.`,
-      });
-    }
-
-    try {
-      const audio = await synthesize(text, voice);
-      recordSpeech("deepgram", text.length);
-      res.writeHead(200, {
-        "Content-Type": SPEECH_MIME,
-        "Content-Length": String(audio.byteLength),
-        // Same phrase, same voice, same bytes — but a transcript is what the
-        // candidate said around it, so this stays out of shared caches.
-        "Cache-Control": "private, max-age=3600",
-      });
-      res.end(Buffer.from(audio));
-    } catch (error) {
-      // 502 whatever went wrong: from the client's side a bad key, a timeout
-      // and a provider outage all mean the same thing — use the browser voice.
-      console.error("[mockio] speak failed:", error);
-      // The provider's own message can carry account detail, so it is logged
-      // and not returned.
-      json(res, 502, { error: "The voice did not come through. The interview continues in text." });
-    }
+    // Every voice failed. From the client's side a bad key, a timeout and an
+    // outage all mean the same thing — use the browser voice.
+    json(res, 502, { error: "The voice did not come through. The interview continues in text." });
     return;
   }
 
@@ -5206,6 +5219,8 @@ configure({
   realQuestions: createDefenseQuestionStore(db),
   advisors: createAdvisorStore(db),
   institutions: createInstitutionStore(db),
+  orgs: createOrgStore(db),
+  practices: createOrgPracticeStore(db),
   lti: createLtiStore(db),
   leads: createB2bLeadStore(db),
   usage: createUsageStore(db),

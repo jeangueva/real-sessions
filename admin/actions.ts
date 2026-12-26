@@ -273,8 +273,14 @@ export async function markCommissionsPaid(deps: Deps, rawCode: unknown): Promise
  */
 export async function createInstitution(
   deps: Deps,
-  input: { name?: unknown; ownerEmail?: unknown; seats?: unknown; credits?: unknown; days?: unknown; rubric?: unknown },
+  input: { name?: unknown; ownerEmail?: unknown; seats?: unknown; credits?: unknown; days?: unknown; rubric?: unknown; kind?: unknown; domain?: unknown },
 ): Promise<string> {
+  // A company is the same row with roles on its members: its owner is its
+  // first administrator, and its staff never draw on a school's defences.
+  const company = input.kind === "company";
+  const domain = company ? String(input.domain ?? "").trim().toLowerCase().replace(/^@/, "").slice(0, 120) || null : null;
+  if (company && !input.ownerEmail) throw new ActionError("Una empresa necesita el email de su administrador.");
+  if (company && input.credits === undefined) input.credits = 1;
   const name = String(input.name ?? "").trim();
   if (name.length < 3 || name.length > 120) throw new ActionError("Escribe el nombre de la institución (3 a 120 caracteres).");
   const seats = readCount(input.seats, "Los cupos", 5000);
@@ -292,17 +298,25 @@ export async function createInstitution(
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const candidate = Array.from({ length: 6 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("");
       const inserted = await client.query(
-        `INSERT INTO institutions (code, name, owner_id, seats, credits_per_student, rubric, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7)) ON CONFLICT DO NOTHING RETURNING code`,
-        [candidate, name, ownerId, seats, credits, rubric, days],
+        `INSERT INTO institutions (code, name, owner_id, seats, credits_per_student, rubric, expires_at, kind, domain)
+         VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(days => $7), $8, $9) ON CONFLICT DO NOTHING RETURNING code`,
+        [candidate, name, ownerId, seats, credits, rubric, days, company ? "company" : "school", domain],
       );
       if (inserted.rows[0]) {
-        await audit(client, deps.actor, "institution.create", candidate, { name, seats, credits, days, owner: email || null });
+        if (company && ownerId) {
+          await client.query(
+            `INSERT INTO institution_members (student_id, code, role, email) VALUES ($1, $2, 'admin', $3)
+             ON CONFLICT (student_id) DO UPDATE SET code = EXCLUDED.code, role = 'admin', team_id = NULL, email = EXCLUDED.email, joined_at = now()`,
+            [ownerId, candidate, email],
+          );
+        }
+        await audit(client, deps.actor, "institution.create", candidate, { name, seats, credits, days, owner: email || null, kind: company ? "company" : "school", domain });
         return candidate;
       }
     }
     throw new ActionError("No se pudo crear el código. Inténtalo de nuevo.");
   });
+  if (company) return `${name}: empresa creada con código ${code}. ${seats} empleados, ${days} días. ${email} es su administrador.`;
   return `${name}: código ${code}. ${seats} cupos, ${credits} sustentaciones por alumno, ${days} días.`;
 }
 

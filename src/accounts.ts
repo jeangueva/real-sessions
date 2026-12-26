@@ -93,7 +93,7 @@ export interface AccountStore {
   erase(id: string): Promise<void>;
 }
 
-export type TokenPurpose = "reset" | "verify";
+export type TokenPurpose = "reset" | "verify" | "org-code";
 
 /**
  * Serialized as `scrypt$N$r$p$salt$hash`. The parameters travel with the hash

@@ -522,6 +522,21 @@
       run: (v) => post("/api/institutions", v),
     }),
   );
+  $("#new-company").addEventListener("click", () =>
+    formDialog({
+      title: "Nueva empresa",
+      subtitle: "Un piloto de Mockio para empresas. Quien administra debe tener cuenta: queda como administrador del espacio.",
+      fields: [
+        { name: "name", label: "Nombre de la empresa", type: "text", attrs: 'required maxlength="120"' },
+        { name: "ownerEmail", label: "Email del administrador (debe tener cuenta)", type: "email", attrs: "required" },
+        { name: "domain", label: "Dominio del correo (opcional)", type: "text", help: "Por ejemplo cobranzasperu.com." },
+        { name: "seats", label: "Empleados", type: "number", value: "30", attrs: 'min="1" max="5000" required' },
+        { name: "days", label: "Días de vigencia", type: "number", value: "30", attrs: 'min="1" max="730" required' },
+      ],
+      confirm: "Crear",
+      run: (v) => post("/api/institutions", { ...v, kind: "company" }),
+    }),
+  );
   $("#void-commission").addEventListener("click", () =>
     formDialog({
       title: "Anular comisión",

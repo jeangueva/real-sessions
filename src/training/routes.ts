@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { ModelProvider } from '../providers/index.js';
 import { RULES } from '../rate-limit.js';
-import { answerConversation, conversationFeedback, conversationHint, conversationIdentity, freeConversationModel, startConversation, TrainingError } from './conversation.js';
+import { answerConversation, callOf, conversationFeedback, conversationHint, conversationIdentity, freeConversationModel, startConversation, TrainingError } from './conversation.js';
 import { MemoryResultStore, scenarioKeyFor, type ConversationResultStore } from './results.js';
 import { draftCustomScenario } from './custom.js';
 import { planFromText, planFromUrl } from './plan.js';
@@ -66,6 +66,8 @@ export async function trainingRoute(req: IncomingMessage, res: ServerResponse, p
     }
     if (path.endsWith('/feedback')) {
       const token = Feedback.parse(body).token;
+      // A company call is scored against its checklist and stays in the company.
+      if (callOf(owner, token)) throw new TrainingError(409, 'Finish this call from your company practice.');
       const feedback = await conversationFeedback(owner, token, provider);
       const identity = conversationIdentity(owner, token);
       const scenarioKey = scenarioKeyFor(identity);
