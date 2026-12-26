@@ -13,6 +13,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { createInstitutionStore, type InstitutionStore } from "../../src/institutions.js";
+import { createOrgBillingStore, type OrgBillingStore } from "../../src/org-billing.js";
 import { createOrgStore, type OrgStore } from "../../src/org.js";
 import { createLifecycleStore } from "../../src/lifecycle-store.js";
 import type { AddressInfo } from "node:net";
@@ -176,6 +177,7 @@ export interface Harness {
   /** A company's stores, for arranging its members and teams. */
   institutions: InstitutionStore;
   orgs: OrgStore;
+  orgBilling: OrgBillingStore;
   /**
    * Drops the cookie, so the next `authenticate` is a different person.
    *
@@ -203,6 +205,7 @@ export async function startHarness(): Promise<Harness> {
   const lti = createLtiStore(null);
   const institutions = createInstitutionStore(null);
   const orgs = createOrgStore(null);
+  const orgBilling = createOrgBillingStore(null);
   const ltiKeys = new Map<string, { keys: JsonWebKey[] }>();
 
   // Wrapped so a test can pull the database out from under a request.
@@ -237,6 +240,7 @@ export async function startHarness(): Promise<Harness> {
     lti,
     institutions,
     orgs,
+    orgBilling,
     ltiJwks: async (url: string) => ltiKeys.get(url) ?? { keys: [] },
     /**
      * Stands in for Google.
@@ -330,6 +334,7 @@ export async function startHarness(): Promise<Harness> {
     ltiKeys,
     institutions,
     orgs,
+    orgBilling,
     call,
     async json(path, init) {
       const response = await call(path, init);

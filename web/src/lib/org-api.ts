@@ -255,3 +255,68 @@ export function inviteLink(token: string, origin = window.location.origin): stri
 
 export const ROLE: Record<OrgRole, string> = { admin: "Administrador", manager: "Jefe", employee: "Empleado" };
 export const STATUS: Record<OrgScenario["status"], string> = { draft: "Borrador", approved: "Aprobado", archived: "Archivado" };
+
+/* ------------------------------------------------------------------------- */
+/* Plan and bills                                                            */
+/* ------------------------------------------------------------------------- */
+
+export interface Amount {
+  activeEmployees: number;
+  subtotalCents: number;
+  igvCents: number;
+  totalCents: number;
+}
+
+export interface Statement extends Amount {
+  id: number;
+  orgCode: string;
+  month: string;
+  minutes: number;
+  status: "open" | "paid" | "waived";
+  dueAt: string;
+  paidAt: string | null;
+  reference: string | null;
+  overdue: boolean;
+}
+
+export interface Plan {
+  month: string;
+  price: { baseCents: number; includedEmployees: number; extraEmployeeCents: number; minutesPerEmployee: number; igvRate: number; dueDay: number };
+  people: { ownerId: string; name: string | null; calls: number; minutes: number; near: boolean; over: boolean }[];
+  /** Only for the administrator. */
+  estimate?: Amount;
+  statements?: Statement[];
+  blocked?: boolean;
+  payOnline?: boolean;
+}
+
+export const fetchPlan = () => call<Plan>("/api/org/plan");
+export const payStatement = (id: number) => call<{ url: string }>(`/api/org/statements/${id}/checkout`, post({}));
+
+export interface OpsCompany {
+  code: string;
+  name: string;
+  createdAt: string;
+  admins: string[];
+  members: number;
+  month: { active: number; minutes: number; calls: number; estimate: Amount; costUsd: number };
+  statements: Statement[];
+}
+
+export const fetchOpsCompanies = () => call<{ month: string; companies: OpsCompany[] }>("/api/ops/companies");
+export const createOpsCompany = (input: { name: string; adminEmail: string; adminName?: string }) =>
+  call<{ company: { code: string; name: string; adminEmail: string } }>("/api/ops/companies", post(input));
+export const settleOpsStatement = (id: number, status: "paid" | "waived", reference: string) =>
+  call<{ statement: Statement }>(`/api/ops/statements/${id}`, post({ status, reference }));
+
+/** "S/69.62" from céntimos. */
+export function soles(cents: number): string {
+  return `S/${(cents / 100).toFixed(2)}`;
+}
+
+/** "Diciembre de 2026" from "2026-12". */
+export function monthName(month: string): string {
+  const [year, index] = month.split("-").map(Number) as [number, number];
+  const name = new Date(Date.UTC(year, index - 1, 15)).toLocaleDateString("es-PE", { month: "long", year: "numeric", timeZone: "UTC" });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}

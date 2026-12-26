@@ -33,6 +33,9 @@ export function OrgPanel() {
           <h1 className="mt-1 text-2xl font-semibold text-cream-bright">{panel?.teams.map((team) => team.name).join(", ") || "Mi equipo"}</h1>
         </div>
         <div className="flex items-center gap-3">
+          <Link to="/app/empresa/plan" className="focus-ring rounded-full px-2 py-1 text-sm font-semibold text-accent-text">
+            Plan
+          </Link>
           <Link to="/app/empresa/gestion" className="focus-ring rounded-full px-2 py-1 text-sm font-semibold text-accent-text">
             Gestión
           </Link>
