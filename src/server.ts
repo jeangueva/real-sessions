@@ -2630,12 +2630,13 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     await recordQuietly(LEADS.add(lead));
     await mail({
       to: process.env.B2B_INBOX ?? "hello@getmockio.com",
-      subject: `Institución interesada — ${lead.institution}`,
+      subject: `${lead.kind === "company" ? "Empresa" : "Institución"} interesada — ${lead.institution}`,
       text: [
         `${lead.name}${lead.role ? `, ${lead.role}` : ""}`,
         `Correo: ${lead.email}`,
-        `Institución: ${lead.institution}${lead.country ? ` (${lead.country})` : ""}`,
-        lead.students ? `Estudiantes: ${lead.students}` : null,
+        `${lead.kind === "company" ? "Empresa" : "Institución"}: ${lead.institution}${lead.country ? ` (${lead.country})` : ""}`,
+        lead.line ? `Línea: ${lead.line}` : null,
+        lead.students ? `${lead.kind === "company" ? "Agentes" : "Estudiantes"}: ${lead.students}` : null,
         lead.platform ? `Plataforma: ${lead.platform}` : null,
         lead.message ? `\n${lead.message}` : null,
       ]

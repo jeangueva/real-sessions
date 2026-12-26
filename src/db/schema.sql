@@ -721,3 +721,7 @@ CREATE TABLE IF NOT EXISTS org_practices (
 );
 CREATE INDEX IF NOT EXISTS org_practices_org_idx ON org_practices (org_code, created_at DESC);
 CREATE INDEX IF NOT EXISTS org_practices_owner_idx ON org_practices (owner_id, scenario_id);
+
+-- The /empresas form writes companies to the same table as schools.
+ALTER TABLE b2b_leads ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'school';
+ALTER TABLE b2b_leads ADD COLUMN IF NOT EXISTS line TEXT;

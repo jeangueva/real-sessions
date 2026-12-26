@@ -24,6 +24,11 @@ export function OrgResult() {
 
   if (error) return <main className="mx-auto max-w-lg px-4 py-6 text-sm text-step-text" role="alert">{error}</main>;
   if (!practice) return <main className="mx-auto max-w-lg px-4 py-6 text-sm text-cream-dim">Cargando…</main>;
+  return <ResultView practice={practice} back={{ to: "/app/empresa", label: "Volver a mis prácticas" }} />;
+}
+
+/** One result, drawn from its data: the app and the public demo share it. */
+export function ResultView({ practice, back }: { practice: PracticeResult; back?: { to: string; label: string } }) {
   const { evaluation } = practice;
 
   return (
@@ -104,10 +109,11 @@ export function OrgResult() {
         </ol>
       </details>
 
-      {practice.costUsd !== undefined && <p className="text-xs text-cream-faint">Costo de voz e IA de esta práctica: US$ {practice.costUsd.toFixed(3)}</p>}
-      <Link to="/app/empresa" className="focus-ring self-start rounded-full px-1 text-sm font-semibold text-accent-text">
-        Volver a mis prácticas
-      </Link>
+      {back && (
+        <Link to={back.to} className="focus-ring self-start rounded-full px-1 text-sm font-semibold text-accent-text">
+          {back.label}
+        </Link>
+      )}
     </main>
   );
 }

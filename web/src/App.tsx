@@ -66,6 +66,8 @@ const InterviewDetail = lazy(() => import("@/platform/InterviewDetail").then((m)
 const SharedReport = lazy(() => import("@/platform/SharedReport").then((m) => ({ default: m.SharedReport })));
 /** The two pages for the people around the student: affiliates and schools. */
 const AffiliatesPage = lazy(() => import("@/components/AffiliatesPage").then((m) => ({ default: m.AffiliatesPage })));
+const EmpresasPage = lazy(() => import("@/components/empresas/EmpresasPage").then((m) => ({ default: m.EmpresasPage })));
+const EmpresasDemo = lazy(() => import("@/components/empresas/EmpresasDemo").then((m) => ({ default: m.EmpresasDemo })));
 const InstitutionsPage = lazy(() => import("@/components/InstitutionsPage").then((m) => ({ default: m.InstitutionsPage })));
 /** Public and reached from a link a student sent, like a shared report. */
 const GiftPage = lazy(() => import("@/platform/GiftPage").then((m) => ({ default: m.GiftPage })));
@@ -108,6 +110,8 @@ export function App() {
         <Route path="/" element={<PublicLanding />} />
         <Route path="/entrevistas" element={<PublicLanding />} />
         <Route path="/afiliados" element={<Suspense fallback={null}><AffiliatesPage /></Suspense>} />
+        <Route path="/empresas" element={<Suspense fallback={null}><EmpresasPage /></Suspense>} />
+        <Route path="/empresas/demo" element={<Suspense fallback={null}><EmpresasDemo /></Suspense>} />
         <Route path="/instituciones" element={<Suspense fallback={null}><InstitutionsPage /></Suspense>} />
         <Route path="/signin" element={<SignIn />} />
         {/* One route for both halves: request a link, or use one. */}

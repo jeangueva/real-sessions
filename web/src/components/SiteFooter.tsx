@@ -42,6 +42,11 @@ export function SiteFooter() {
               reader in French or Japanese met two English words in an
               otherwise translated footer. A link names where it goes; the
               page itself says which language the text is in. */}
+          {/* The page for companies is in Spanish only, for Lima, and the
+              name reads the same in Spanish and English. */}
+          <Link to="/empresas" className={link}>
+            Call centers
+          </Link>
           <Link to="/terms" className={link}>
             {t("legal.terms")}
           </Link>
