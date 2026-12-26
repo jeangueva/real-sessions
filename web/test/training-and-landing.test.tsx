@@ -67,6 +67,15 @@ describe("PublicLanding", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(sessionStorage.getItem("mockio:pending-ask")).toBe("Negotiate my first salary");
   });
+
+  it("shows the four kinds of scenario, and each one starts a rehearsal", () => {
+    renderScreen(<PublicLanding />, "/");
+    for (const name of ["Academic", "Interviews", "Work", "Personal life"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Personal life" }));
+    expect(sessionStorage.getItem("mockio:pending-ask")).toBe("Tell my brother I can't lend him money");
+  });
 });
 
 describe("TrainingConversations", () => {
@@ -108,7 +117,7 @@ describe("TrainingConversations", () => {
     expect(screen.getByRole("heading", { name: /A family request for money/i })).toBeInTheDocument();
 
     for (const langLabel of ["Español", "English", "Français", "Português"]) {
-      expect(screen.getByRole("button", { name: langLabel })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: langLabel })).toBeInTheDocument();
     }
 
     fireEvent.click(screen.getByRole("button", { name: /Start rehearsal/i }));

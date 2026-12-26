@@ -5,7 +5,7 @@ import { RULES } from '../rate-limit.js';
 import { answerConversation, callOf, conversationFeedback, conversationHint, conversationIdentity, freeConversationModel, startConversation, TrainingError } from './conversation.js';
 import { MemoryResultStore, scenarioKeyFor, type ConversationResultStore } from './results.js';
 import { draftCustomScenario } from './custom.js';
-import { planFromText } from './plan.js';
+import { planFromText, planFromUrl } from './plan.js';
 import { CONVERSATION_SCENARIOS, CULTURE_CONTEXTS } from './scenarios.js';
 import { INTUITION_CASES, publicIntuitionCases } from './intuition-cases.js';
 
@@ -48,7 +48,8 @@ export async function trainingRoute(req: IncomingMessage, res: ServerResponse, p
     let body: unknown;
     try { body = await readJson(req); } catch { throw new TrainingError(400, 'Send a valid JSON body under 64 KB.'); }
     if (path === '/api/training/plan') {
-      json(res, 200, { plan: await planFromText(body, provider) }); return;
+      const fromUrl = typeof (body as { url?: unknown } | null)?.url === 'string';
+      json(res, 200, { plan: await (fromUrl ? planFromUrl : planFromText)(body, provider) }); return;
     }
     if (path === '/api/training/custom/draft') {
       json(res, 200, { scenario: await draftCustomScenario(body, provider) }); return;

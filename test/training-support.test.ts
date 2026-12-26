@@ -207,6 +207,17 @@ describe("training and support HTTP routes", () => {
     expect(conversation.body.plan).toMatchObject({ kind: "conversation", scenario: { title: "Pedir un aumento" } });
   });
 
+  it("refuses a job link that points inside the network, without calling the model", async () => {
+    await api.authenticate();
+    const before = api.provider.prompts.length;
+    for (const url of ["http://127.0.0.1/", "http://localhost/", "http://169.254.169.254/latest/meta-data", "file:///etc/passwd", "https://example.com:8787/"]) {
+      const res = await api.call("/api/training/plan", post({ url, language: "es" }));
+      expect(res.status).toBe(422);
+      expect(((await res.json()) as { error: string }).error).toContain("no es una página web pública");
+    }
+    expect(api.provider.prompts.length).toBe(before);
+  });
+
   it("refuses to plan something that cannot be rehearsed", async () => {
     await api.authenticate();
     api.provider.reply(JSON.stringify({ allowed: false, reason: "Harassment." }));

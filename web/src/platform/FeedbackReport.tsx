@@ -16,6 +16,7 @@ import { FirstLanguageErrors } from "./FirstLanguageErrors";
 import { CorrectionSteps } from "./CorrectionSteps";
 import { LevelUp, levelForXp } from "./LevelUp";
 import { useLocale, useT } from "@/hooks/useLocale";
+import { stageNames } from "@/lib/stage-copy";
 import { badgeText } from "@/lib/badges";
 import type { MessageKey } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
@@ -72,7 +73,7 @@ export function FeedbackReport() {
   );
   const [meta, setMeta] = useState(
     state?.company
-      ? `${companyName(state.company, t("field.generalRole"))} · ${state.role} · ${state.stage}`
+      ? `${companyName(state.company, t("field.generalRole"))} · ${state.role} · ${stageNames(locale, state.stage ?? "")}`
       : sessionId || historyId
         ? ""
         : t("feedback.sample"),
@@ -122,7 +123,7 @@ export function FeedbackReport() {
           setShareToken(result.session.shareToken ?? null);
           setMeta(
             `${companyName(result.session.company, t("field.generalRole"))} · ${result.session.role} · ` +
-              `${result.session.stage} · ${formatSessionDate(result.session.completedAt)}`,
+              `${stageNames(locale, result.session.stage)} · ${formatSessionDate(result.session.completedAt)}`,
           );
         })
         .catch(describe);

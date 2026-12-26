@@ -112,6 +112,33 @@ describe("workspace home", () => {
     expect(screen.getByTestId("where")).toHaveTextContent('"company":"Yape","role":"Product Manager"');
   });
 
+  it("prepares an interview from a job ad's link", async () => {
+    renderHome({ kind: "interview", title: "Designer at Acme", avatars: ["Interviewer"], language: "en", role: "Designer", company: "Acme", jobPosting: "We are hiring." });
+    fireEvent.click(screen.getByRole("button", { name: "Job ad URL" }));
+    expect(screen.getByRole("button", { name: "Prepare rehearsal" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Job ad URL" }), { target: { value: "jobs.acme.com/1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Prepare rehearsal" }));
+    await screen.findByRole("heading", { name: "Designer at Acme" });
+    const sent = vi.mocked(fetch).mock.calls.findLast(([url]) => String(url).endsWith("/api/training/plan"));
+    expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toEqual({ url: "jobs.acme.com/1", language: "en" });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.getByTestId("where")).toHaveTextContent('"jobPosting":"We are hiring."');
+  });
+
+  it("reads a lone link typed in the box as a job ad, and gives the box back", async () => {
+    renderHome({ kind: "interview", title: "Designer at Acme", avatars: [], language: "en", role: "Designer", company: "Acme", jobPosting: "x" });
+    const box = () => screen.getByRole("textbox", { name: "What do you want to rehearse?" });
+    fireEvent.change(box(), { target: { value: "https://jobs.acme.com/1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Job ad URL" }));
+    expect(screen.getByRole("textbox", { name: "Job ad URL" })).toHaveValue("https://jobs.acme.com/1");
+    fireEvent.click(screen.getByRole("button", { name: "Remove link" }));
+    expect(box()).toHaveValue("https://jobs.acme.com/1");
+    fireEvent.click(screen.getByRole("button", { name: "Prepare rehearsal" }));
+    await screen.findByRole("heading", { name: "Designer at Acme" });
+    const sent = vi.mocked(fetch).mock.calls.findLast(([url]) => String(url).endsWith("/api/training/plan"));
+    expect(JSON.parse(String((sent?.[1] as RequestInit).body))).toHaveProperty("url", "https://jobs.acme.com/1");
+  });
+
   it("asks for the thesis before a defence it has not read", async () => {
     renderHome({ kind: "defense", title: "Thesis defence rehearsal", avatars: [], language: "es" });
     fireEvent.change(screen.getByRole("textbox", { name: "What do you want to rehearse?" }), { target: { value: "my defence" } });

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { Action, Panel, Segmented } from "@/design-system";
-import { useT } from "@/hooks/useLocale";
+import { useLocale, useT } from "@/hooks/useLocale";
+import { stageNames } from "@/lib/stage-copy";
 import { ApiError, fetchHistory } from "@/lib/api";
 import { companyName, formatSessionDate, formatWpm } from "@/lib/format";
 import type { SessionSummary } from "@/lib/api";
@@ -18,6 +19,7 @@ import type { SessionSummary } from "@/lib/api";
  */
 export function SessionList() {
   const t = useT();
+  const { locale } = useLocale();
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,7 +132,7 @@ export function SessionList() {
                       )}
                     </Link>
                     <p className="truncate text-xs text-cream-dim">
-                      {session.role} · {session.stage}
+                      {session.role} · {stageNames(locale, session.stage)}
                     </p>
                   </td>
                   <td className="order-2 sm:order-none sm:px-5 sm:py-3.5">

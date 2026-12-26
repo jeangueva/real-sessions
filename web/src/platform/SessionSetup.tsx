@@ -2,11 +2,11 @@ import { PRACTICE_LANGUAGES } from "@/lib/practice-languages";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Action, Panel, MonoLabel } from "@/design-system";
+import { Action, DisclosureMark, Panel } from "@/design-system";
 import type { MessageKey } from "@/lib/i18n";
 import { PageBody, PageHeader } from "./AppShell";
 import { Link } from "react-router-dom";
-import { Briefcase, Plus, Search, Timer, TrendingUp, Users, X } from "lucide-react";
+import { Briefcase, Plus, Search, Timer, TrendingUp, Users } from "lucide-react";
 import { fetchCatalogue, fetchHistory, fetchPreferences, titleInArea } from "@/lib/api";
 import { areaLabel } from "@/lib/areas";
 import type {
@@ -24,31 +24,13 @@ import type {
 import { SetupSearch, type SetupChoice } from "./SetupSearch";
 import { FilterHeading, FilterOption, FilterRow, FilterSegment } from "./FilterBar";
 import { Tour } from "./Tour";
-import { useT } from "@/hooks/useLocale";
+import { useLocale, useT } from "@/hooks/useLocale";
+import { levelWords, setupHints, stageNames, stageWords } from "@/lib/stage-copy";
 import { track } from "@/lib/analytics";
 import { RecentSessions } from "./RecentSessions";
-import { Today } from "./Today";
 import { Welcome } from "./Welcome";
-import { Journey } from "./Journey";
 import { resumeAudio } from "@/lib/audio-level";
 import { primeVoiceUnlock } from "@/lib/voice";
-
-/**
- * Whether the briefing has been dismissed. Per-device and low stakes, so it
- * lives in the browser rather than in the account's preferences — which hold
- * real settings, not "I have read this".
- */
-const BRIEFING_KEY = "realsessions.briefing.dismissed";
-
-function briefingDismissed(): boolean {
-  try {
-    return localStorage.getItem(BRIEFING_KEY) === "1";
-  } catch {
-    // Private windows and blocked site data both throw. Showing the tips is
-    // the safe answer.
-    return false;
-  }
-}
 
 /**
  * Shown until the catalogue arrives. The server owns both lists — it had six
@@ -73,6 +55,8 @@ const PHASES: { id: Phase; label: MessageKey; title: MessageKey; icon: typeof Us
 
 export function SessionSetup() {
   const t = useT();
+  const { locale } = useLocale();
+  const hints = setupHints(locale);
   const navigate = useNavigate();
   const [sectors, setSectors] = useState<Sector[]>([]);
   /** The search opens on demand, from the recent setups' heading. */
@@ -136,18 +120,13 @@ export function SessionSetup() {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   /** Set by the server when recent scores clear the current level's bar. */
   const [levelUp, setLevelUp] = useState<{ to: string; label: string } | null>(null);
-  const [showBriefing, setShowBriefing] = useState(() => !briefingDismissed());
   /** What a free session is stored under. Never shown; used to hide it. */
   const [genericCompany, setGenericCompany] = useState("");
 
-  const dismissBriefing = () => {
-    setShowBriefing(false);
-    try {
-      localStorage.setItem(BRIEFING_KEY, "1");
-    } catch {
-      // The panel still closes for this visit; it just comes back next time.
-    }
-  };
+  /* By the stored English name or by the one on screen: the search offers the
+     translated rounds, and a past session kept the server's. */
+  const stageNamed = (name: string | undefined) =>
+    allStages.find((entry) => entry.label === name || stageWords(locale, entry).label === name);
 
   /**
    * Loads a past interview's configuration back into the bar.
@@ -169,11 +148,11 @@ export function SessionSetup() {
       past.stage
         .split(" + ")
         .map((label) => label.trim())
-        .map((label) => allStages.find((entry) => entry.label === label)?.id)
+        .map((label) => stageNamed(label)?.id)
         .filter((id): id is string => Boolean(id)),
     );
     // A past stand-up reopens on the job tab, not on the interviews.
-    const first = allStages.find((entry) => entry.label === past.stage.split(" + ")[0]?.trim());
+    const first = stageNamed(past.stage.split(" + ")[0]?.trim());
     setPhase(first?.phase ?? "prepare");
     setMode(past.mode);
     setSector(past.sectorId ?? "");
@@ -200,7 +179,7 @@ export function SessionSetup() {
         setRole(choice.label);
         break;
       case "stage": {
-        const found = allStages.find((entry) => entry.label === choice.label);
+        const found = stageNamed(choice.label);
         if (found) setStageIds([found.id]);
         break;
       }
@@ -222,13 +201,15 @@ export function SessionSetup() {
    * would watch it snap back.
    */
   const arrived = (useLocation().state ?? null) as
-    | { applicationId?: string; company?: string; role?: string; repeatId?: string }
+    | { applicationId?: string; company?: string; role?: string; repeatId?: string; jobPosting?: string }
     | null;
   useEffect(() => {
-    // From the home search: a company or a role chosen there, nothing else.
+    // From the home screen: a company or a role chosen there, and the job ad
+    // when one was read.
     if (!arrived?.applicationId && !arrived?.repeatId) {
       if (arrived?.company) setCompany(arrived.company);
       if (arrived?.role) setRole(arrived.role);
+      if (arrived?.jobPosting) setJobPosting(arrived.jobPosting.slice(0, 4000));
       return;
     }
     if (!arrived?.applicationId || !arrived.company || !arrived.role) return;
@@ -303,8 +284,9 @@ export function SessionSetup() {
          * was started for, silently, and left the rehearsal uncounted.
          */
         if (!arrived?.applicationId) {
-          setRole((current) => preferences.defaultRole || current);
-          setCompany((current) => preferences.defaultCompany || current);
+          // Nor one picked on the home screen a moment ago.
+          if (!arrived?.role) setRole((current) => preferences.defaultRole || current);
+          if (!arrived?.company) setCompany((current) => preferences.defaultCompany || current);
         }
         setSector(preferences.defaultSector);
         setMode(preferences.defaultMode);
@@ -359,7 +341,7 @@ export function SessionSetup() {
    * the options: nothing on screen said the rehearsal was off-target.
    */
   const allStages = useMemo(() => {
-    const id = roles.find((entry) => entry.label === role)?.id;
+    const id = roles.find((entry) => entry.label.toLowerCase() === role.trim().toLowerCase())?.id ?? "";
     return stagesByRole.find((entry) => entry.roleId === id)?.stages ?? [];
   }, [roles, stagesByRole, role]);
 
@@ -471,12 +453,14 @@ export function SessionSetup() {
      * started for.
      */
     if (application && company === application.company) return;
+    if (arrived?.company && company === arrived.company) return;
     if (visibleCompanies.length > 0 && !visibleCompanies.includes(company)) {
       setCompany(visibleCompanies[0]!);
     }
   }, [visibleCompanies, company, genericCompany, application]);
 
   const activeSector = sectors.find((entry) => entry.id === sector);
+  const levelNow = levels.find((entry) => entry.id === levelId);
 
   return (
     <>
@@ -537,7 +521,7 @@ export function SessionSetup() {
           {/* The three parts of a working life in English. Preparing is free;
               the job and growing in it are the paid plan, marked with the
               crown before anyone presses anything. */}
-          <div role="tablist" aria-label={t("phase.label")} className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+          <div role="tablist" aria-label={t("phase.label")} className="grid grid-cols-2 gap-1.5 sm:flex sm:gap-1">
             {PHASES.map((entry) => (
               <button
                 key={entry.id}
@@ -545,13 +529,13 @@ export function SessionSetup() {
                 role="tab"
                 aria-selected={phase === entry.id}
                 onClick={() => setPhase(entry.id)}
-                className={`focus-ring inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
+                className={`focus-ring inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full px-3 py-2 text-center text-sm font-semibold leading-tight transition-[background-color,color,transform] sm:min-h-0 sm:shrink-0 sm:px-4 duration-150 active:scale-[0.97] ${
                   phase === entry.id
                     ? "bg-cream-bright text-surface-base"
                     : "bg-surface-card text-cream-dim shadow-card hover:text-cream-bright"
                 }`}
               >
-                <entry.icon aria-hidden className="h-4 w-4" />
+                <entry.icon aria-hidden className="hidden h-4 w-4 sm:block" />
                 {t(entry.label)}
               </button>
             ))}
@@ -606,16 +590,17 @@ export function SessionSetup() {
                   <FilterSegment
                     label={t(phase === "prepare" ? "field.stage" : phase === "drill" ? "field.drill" : "field.scene")}
                     value={
-                      chosenStages.map((entry) => entry.label).join(" + ") || "Behavioral"
+                      chosenStages.map((entry) => stageWords(locale, entry).label).join(" + ") || stageNames(locale, "Behavioral")
                     }
-                    hint={`Which rounds you are sitting. Pick up to ${maxCombined} — real interviews often cover more than one, and the handover between them is its own skill.`}
+                    hint={hints.stage(maxCombined)}
                   >
                     {() =>
                       visibleStages.map((entry) => (
                         <FilterOption
                           key={entry.id}
-                          label={entry.label}
-                          detail={entry.summary}
+                          label={stageWords(locale, entry).label}
+                          detail={stageWords(locale, entry).summary}
+                          wrap
                           selected={stageIds.includes(entry.id)}
                           // Deliberately does not close: picking several is
                           // the point, and a panel that shut after the first
@@ -667,7 +652,7 @@ export function SessionSetup() {
                   <FilterSegment
                     label={t("field.level")}
                     value={
-                      levels.find((entry) => entry.id === levelId)?.label ?? "B2"
+                      levelNow ? levelWords(locale, levelNow).label : "B2"
                     }
                     hint={t("field.levelHint")}
                   >
@@ -675,8 +660,9 @@ export function SessionSetup() {
                       levels.map((entry) => (
                         <FilterOption
                           key={entry.id}
-                          label={entry.label}
-                          detail={entry.summary}
+                          label={levelWords(locale, entry).label}
+                          detail={levelWords(locale, entry).summary}
+                          wrap
                           selected={levelId === entry.id}
                           onSelect={() => {
                             setLevelId(entry.id);
@@ -799,11 +785,7 @@ export function SessionSetup() {
                   <FilterSegment
                     label={t("field.sector")}
                     value={activeSector?.label ?? t("field.all")}
-                    hint={
-                      activeSector
-                        ? `Expect ${activeSector.metrics}.`
-                        : "Sets the vocabulary and the numbers you will be asked for."
-                    }
+                    hint={hints.sector}
                   >
                     {(close) => (
                       <>
@@ -1004,10 +986,10 @@ export function SessionSetup() {
           {searchOpen && (
             <div data-tour="search" className="pop-in">
               <SetupSearch
-                sessions={sessions}
+                sessions={sessions.map((entry) => ({ ...entry, stage: stageNames(locale, entry.stage) }))}
                 companies={visibleCompanies}
                 roles={roleLabels}
-                stages={visibleStages.map((entry) => entry.label)}
+                stages={visibleStages.map((entry) => stageWords(locale, entry).label)}
                 sectors={sectors}
                 personas={shownPersonas}
                 genericCompany={genericCompany}
@@ -1020,44 +1002,27 @@ export function SessionSetup() {
           )}
         </div>
 
-        {/* Dismissible: it is a briefing, and a briefing stops being useful on
-            the fourth interview. Closing it is remembered per device. */}
-        {showBriefing && (
-          <Panel className="relative p-6">
-            <button
-              type="button"
-              onClick={dismissBriefing}
-              aria-label={t("setup.dismissBriefing")}
-              className="focus-ring absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-surface-lift text-cream-dim transition-[color,transform] duration-150 ease-press hover:text-cream-bright active:scale-[0.92]"
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </button>
-            <MonoLabel>{t("setup.whatToExpect")}</MonoLabel>
-            <ul className="mt-4 grid gap-3 pr-8 text-sm text-cream-dim md:grid-cols-3">
-              <li>
-                {t("setup.expectCharacter")}
-              </li>
-              <li>
-                {t("setup.expectVague")}
-              </li>
-              <li>
-                {/* Promising coaching to someone who will not get it is the
-                    kind of small lie that makes a paywall feel like a bug. */}
-                {mode === "practice"
-                    ? t("setup.expectPractice")
-                    : t("setup.expectReal")}
-              </li>
+        {/* Help for a first visit, folded and last: the checklist says where
+            it stands on its one line, and what to expect is only its title
+            until somebody asks. Today's goal and the path live in "My
+            sessions"; repeating them here tripled the page for nothing that
+            changes the interview being set up. */}
+        <div className="flex flex-col gap-2">
+          <Welcome sessions={sessions} />
+          <details className="group rounded-2xl bg-surface-card shadow-card">
+            <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-cream-bright">
+              {t("setup.whatToExpect")}
+              <DisclosureMark />
+            </summary>
+            <ul className="grid gap-3 px-4 pb-4 text-sm text-cream-dim md:grid-cols-3">
+              <li>{t("setup.expectCharacter")}</li>
+              <li>{t("setup.expectVague")}</li>
+              {/* Promising coaching to someone who will not get it is the
+                  kind of small lie that makes a setting feel like a bug. */}
+              <li>{mode === "practice" ? t("setup.expectPractice") : t("setup.expectReal")}</li>
             </ul>
-          </Panel>
-        )}
-
-        {/* The game — the checklist, today's ring and missions, the path —
-            after everything that starts an interview. Begin and the setup
-            are what this screen is for, so they are never pushed below the
-            fold by a panel about them. */}
-        <Welcome sessions={sessions} />
-        <Today sessions={sessions} />
-        <Journey sessions={sessions} />
+          </details>
+        </div>
         </div>
       </PageBody>
     </>

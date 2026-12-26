@@ -3,7 +3,8 @@ import { thesisPath } from "@/lib/spaces";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from "lucide-react";
 import { Action, FadeRise, Panel, ScoreRing, DisclosureMark } from "@/design-system";
-import { useT } from "@/hooks/useLocale";
+import { useLocale, useT } from "@/hooks/useLocale";
+import { stageNames } from "@/lib/stage-copy";
 import { ApiError, fetchHistoryEntry } from "@/lib/api";
 import { companyName, formatSessionDate } from "@/lib/format";
 import { PageBody, PageHeader } from "./AppShell";
@@ -24,6 +25,7 @@ const OPEN_FOR_MS = 55 * 60 * 1000;
  */
 export function InterviewDetail() {
   const t = useT();
+  const { locale } = useLocale();
   const navigate = useNavigate();
   const { id = "" } = useParams();
   const [entry, setEntry] = useState<Entry | null>(null);
@@ -65,7 +67,7 @@ export function InterviewDetail() {
   return (
     <>
       <PageHeader
-        title={`${entry.role} · ${entry.stage}`}
+        title={`${entry.role} · ${stageNames(locale, entry.stage)}`}
         meta={[companyName(entry.company, t("field.generalRole")), formatSessionDate(entry.completedAt ?? entry.startedAt), entry.mode === "real" ? t("history.real") : null]
           .filter(Boolean)
           .join(" · ")}
