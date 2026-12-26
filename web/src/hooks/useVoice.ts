@@ -60,9 +60,12 @@ export function useVoice({
   bcp47 = "en-US",
   silenceMs = SILENCE_MS,
   accent = null,
+  practiceId = null,
 }: {
   enabled: boolean;
   onFinalAnswer: (text: string) => void;
+  /** A company practice's id: its speech and microphone are costed to it. */
+  practiceId?: string | null;
   /** Epoch ms the session began. All timings are offsets from this. */
   sessionStartedAt: number;
   /**
@@ -122,21 +125,22 @@ export function useVoice({
 
   const input = useMemo(
     // Languages the live transcription does not hear go to the browser's own.
-    () => (live && hasLiveStt(language) ? createDeepgramInput(language) : createSpeechInput(bcp47)),
-    [live, language, bcp47],
+    () => (live && hasLiveStt(language) ? createDeepgramInput(language, practiceId ?? undefined) : createSpeechInput(bcp47)),
+    [live, language, bcp47, practiceId],
   );
   // Rebuilt when the profile changes, which happens once — when the session
   // reports which interviewer it gave you.
   const output = useMemo(
     () =>
       aura
-        ? createAuraOutput(personaId, voiceProfile, bcp47, language, accent)
+        ? createAuraOutput(personaId, voiceProfile, bcp47, language, accent, practiceId)
         : createSpeechOutput(bcp47, voiceProfile),
     [
       aura,
       personaId,
       language,
       accent,
+      practiceId,
       bcp47,
       voiceProfile.rate,
       voiceProfile.pitch,
