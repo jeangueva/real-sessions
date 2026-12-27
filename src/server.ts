@@ -216,6 +216,7 @@ import { createInstitutionStore, seatHeld, type InstitutionStore } from "./insti
 import { COMMISSION_RATE, createAdvisorStore, normalizeCode, type AdvisorStore } from "./advisors.js";
 import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle, wavenetVoiceFor } from "./voice/google-tts.js";
 import { azureConfigured, azureVoiceFor, synthesizeAzure } from "./voice/azure-tts.js";
+import { MAX_PHRASE_BYTES, phraseSttChosen, transcribePhrase } from "./voice/groq-stt.js";
 import { createDefenseQuestionStore, universityKey, type DefenseQuestionStore } from "./defense-questions.js";
 import {
   analyzeObservations,
@@ -244,6 +245,7 @@ import {
   meterProvider,
   MemoryUsageStore,
   recordSpeech,
+  recordPhraseTranscription,
   runWithUsage,
   practiceIdOf,
   setUsageStore,
@@ -2510,7 +2512,12 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // Deliberately in front of the authentication gate: it is asked before the
     // microphone is opened, the answer is identical for everyone, and making
     // it authenticated cost a 401 on the first call of every session.
-    json(res, 200, { live: deepgramConfigured(), speech: ttsConfigured() || googleTtsConfigured() || azureConfigured() || kokoroConfigured() });
+    json(res, 200, {
+      live: deepgramConfigured() || phraseSttChosen(),
+      // How the live input hears: Deepgram's stream, or Whisper by phrase.
+      stt: phraseSttChosen() ? "phrase" : deepgramConfigured() ? "stream" : null,
+      speech: ttsConfigured() || googleTtsConfigured() || azureConfigured() || kokoroConfigured(),
+    });
     return;
   }
 
@@ -3441,6 +3448,31 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
    * of the session; retrying every sentence against a provider that is down
    * would leave the interview stuttering into silence.
    */
+  /** One phrase of the microphone, cut at a pause by the browser, to text. */
+  if (req.method === "POST" && path === "/api/voice/phrase") {
+    if (!phraseSttChosen()) return json(res, 503, { error: "Phrase transcription is not configured." });
+    if (await limited(res, `speech:${identity.id}`, RULES.speech)) return;
+    const mime = String(req.headers["content-type"] ?? "").split(";")[0]!.trim();
+    if (!/^audio\/(webm|ogg|mp4)$/.test(mime)) return json(res, 415, { error: "Send the phrase as webm, ogg or mp4 audio." });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_PHRASE_BYTES) return json(res, 413, { error: "That phrase is too long." });
+      chunks.push(chunk as Buffer);
+    }
+    const language = findLanguage(url.searchParams.get("language")).stt.split("-")[0]!;
+    const practiceId = practiceIdOf(url.searchParams.get("practiceId"));
+    try {
+      const phrase = await transcribePhrase(Buffer.concat(chunks), mime, language);
+      recordPhraseTranscription(phrase.seconds, identity.id, practiceId);
+      return json(res, 200, { text: phrase.text });
+    } catch (error) {
+      console.error("[mockio] phrase transcription:", error instanceof Error ? error.message : error);
+      return json(res, 502, { error: "Could not transcribe that phrase." });
+    }
+  }
+
   if (req.method === "POST" && path === "/api/voice/speak") {
     if (!ttsConfigured() && !googleTtsConfigured() && !azureConfigured() && !kokoroConfigured()) {
       return json(res, 503, { error: "Speech is not configured." });

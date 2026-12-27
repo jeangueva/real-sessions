@@ -787,7 +787,7 @@ export function deleteAccount(email: string) {
 }
 
 export function fetchVoiceConfig() {
-  return request<{ live: boolean; speech: boolean }>("/api/voice/config", {
+  return request<{ live: boolean; speech: boolean; stt?: "phrase" | "stream" | null }>("/api/voice/config", {
     method: "GET",
   });
 }
