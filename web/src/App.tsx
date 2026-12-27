@@ -4,7 +4,7 @@ import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PublicLanding } from "@/components/PublicLanding";
 import { WorkspaceHome } from "@/platform/WorkspaceHome";
-import { Privacy, Terms } from "@/legal/LegalPage";
+import { CompanyTerms, EmployeePrivacy, Privacy, Terms } from "@/legal/LegalPage";
 import { SignIn } from "@/platform/SignIn";
 import { ResetPassword } from "@/platform/ResetPassword";
 import { Unsubscribe } from "@/platform/Unsubscribe";
@@ -113,6 +113,8 @@ export function App() {
         <Route path="/entrevistas" element={<PublicLanding />} />
         <Route path="/afiliados" element={<Suspense fallback={null}><AffiliatesPage /></Suspense>} />
         <Route path="/empresas" element={<Suspense fallback={null}><EmpresasPage /></Suspense>} />
+        <Route path="/empresas/terminos" element={<CompanyTerms />} />
+        <Route path="/empresas/privacidad" element={<EmployeePrivacy />} />
         <Route path="/empresas/demo" element={<Suspense fallback={null}><EmpresasDemo /></Suspense>} />
         <Route path="/instituciones" element={<Suspense fallback={null}><InstitutionsPage /></Suspense>} />
         <Route path="/signin" element={<SignIn />} />

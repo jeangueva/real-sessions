@@ -309,6 +309,10 @@ function LeadForm() {
         <Action type="submit" withArrow disabled={state === "sending"} className="px-6 py-3 text-base">
           Pedir un piloto
         </Action>
+        <p className="mt-3 text-xs text-cream-dim">
+          Lee los <Link to="/empresas/terminos" className="underline underline-offset-2">términos para empresas</Link> y el{" "}
+          <Link to="/empresas/privacidad" className="underline underline-offset-2">aviso de privacidad para empleados</Link>.
+        </p>
       </div>
     </form>
   );

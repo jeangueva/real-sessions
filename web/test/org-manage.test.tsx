@@ -76,6 +76,22 @@ describe("managing the company", () => {
     await vi.waitFor(() => expect(bodyOf("/from-template", "POST")).toEqual({ templateId: "cobranzas", teamId: 1 }));
   });
 
+  it("reads an uploaded manual into the script box, sent as a file", async () => {
+    await open("/app/empresa/gestion?tab=scenarios", "manager", {
+      "/api/org/manual": { filename: "manual.pdf", pages: 12, text: "[p. 1]\nSaludo y validación de DNI.", truncated: false },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Desde tu guion/ }));
+    const file = new File(["%PDF"], "manual.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText(/sube el manual en PDF o Word/), { target: { files: [file] } });
+    expect(await screen.findByRole("status")).toHaveTextContent("manual.pdf: 12 páginas");
+    expect(screen.getByLabelText(/Pega el guion/)).toHaveValue("[p. 1]\nSaludo y validación de DNI.");
+    const sent = vi.mocked(fetch).mock.calls.find(([url]) => String(url).includes("/api/org/manual"))!;
+    const init = sent[1] as RequestInit;
+    expect(init.body).toBeInstanceOf(FormData);
+    // The browser writes the multipart boundary; a JSON header would break it.
+    expect(init.headers).toBeUndefined();
+  });
+
   it("offers only approved scenarios to assign", async () => {
     await open("/app/empresa/gestion?tab=assignments", "manager", { "/api/org/assignments": { assignments: [] } });
     const team = await screen.findByLabelText("Equipo");

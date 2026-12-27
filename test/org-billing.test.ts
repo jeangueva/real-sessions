@@ -77,6 +77,40 @@ describe("minutes and bills", () => {
   });
 });
 
+describe("the pilot", () => {
+  it("bills S/199 + IGV once, leaves its calls out of the month, and comes off the first bill after it once paid", async () => {
+    const store = createOrgBillingStore(null);
+    const at = (iso: string) => new Date(iso);
+    const pilot = await store.startPilot("ACME", at("2027-01-10T15:00:00Z"));
+    expect(pilot.endsAt).toBe("2027-02-09T15:00:00.000Z");
+    // Asking again changes nothing.
+    expect((await store.startPilot("ACME", at("2027-01-20T15:00:00Z"))).startsAt).toBe(pilot.startsAt);
+    const pilotBill = (await store.statement(pilot.statementId))!;
+    expect(pilotBill).toMatchObject({ month: "piloto", subtotalCents: 19_900, igvCents: 3_582, totalCents: 23_482, status: "open" });
+
+    await store.callStarted({ practiceId: "p1", orgCode: "ACME", ownerId: "ana", at: at("2027-01-12T15:00:00Z"), pilot: true });
+    await store.callStarted({ practiceId: "p2", orgCode: "ACME", ownerId: "ana", at: at("2027-02-15T15:00:00Z") });
+    await store.settle(pilot.statementId, "paid", "transferencia");
+
+    const bills = await closeFinishedMonths(store, "ACME", at("2027-01-05T15:00:00Z"), at("2027-03-02T15:00:00Z"));
+    const byMonth = Object.fromEntries(bills.map((entry) => [entry.month, entry]));
+    // January had only pilot calls.
+    expect(byMonth["2027-01"]).toMatchObject({ totalCents: 0, status: "waived", reference: "sin actividad" });
+    // February: S/59 minus the S/199 paid, so nothing left to pay.
+    expect(byMonth["2027-02"]).toMatchObject({ activeEmployees: 1, creditCents: 5_900, totalCents: 0, status: "waived", reference: "cubierta por el piloto" });
+    expect((await store.pilot("ACME"))!.creditedStatementId).toBe(byMonth["2027-02"]!.id);
+  });
+
+  it("gives nothing back for a waived pilot", async () => {
+    const store = createOrgBillingStore(null);
+    const pilot = await store.startPilot("ACME", new Date("2027-01-10T15:00:00Z"));
+    await store.settle(pilot.statementId, "waived", "piloto gratis");
+    await store.callStarted({ practiceId: "p2", orgCode: "ACME", ownerId: "ana", at: new Date("2027-02-15T15:00:00Z") });
+    const bills = await closeFinishedMonths(store, "ACME", new Date("2027-02-01T15:00:00Z"), new Date("2027-03-02T15:00:00Z"));
+    expect(bills.find((entry) => entry.month === "2027-02")).toMatchObject({ creditCents: 0, totalCents: 6_962 });
+  });
+});
+
 describe("the plan in the app, and the operator", () => {
   let api: Harness;
   const previous = process.env.REALSESSIONS_OPERATORS;
@@ -138,6 +172,28 @@ describe("the plan in the app, and the operator", () => {
     expect((await api.call("/api/org/practice/start", post({ assignmentId: assignment.id }))).status).toBe(201);
   });
 
+  it("holds the pilot to 30 people and marks its calls", async () => {
+    const { org, team, assignment } = await company();
+    await api.orgBilling.startPilot(org.code);
+    for (let i = 0; i < 30; i += 1) await api.orgBilling.callStarted({ practiceId: `seed${i}`, orgCode: org.code, ownerId: `seed${i}`, pilot: true });
+    const newcomer = await api.authenticate();
+    await api.institutions.join(newcomer, org.code, { role: "employee", teamId: team.id });
+    const refused = await api.call("/api/org/practice/start", post({ assignmentId: assignment.id }));
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/30 personas/);
+
+    // Someone already in the pilot keeps practising, and the call is a pilot one.
+    await api.institutions.join("seed3", org.code, { role: "employee", teamId: team.id });
+    api.forget();
+    const one = await api.authenticate();
+    await api.institutions.join(one, org.code, { role: "employee", teamId: team.id });
+    await api.orgBilling.callStarted({ practiceId: "mine", orgCode: org.code, ownerId: one, pilot: true });
+    // 31 people now in the pilot's records, but this one was already in.
+    api.provider.reply("¿Aló?");
+    expect((await api.call("/api/org/practice/start", post({ assignmentId: assignment.id }))).status).toBe(201);
+    expect((await api.orgBilling.usage(org.code, (await import("../src/org-billing.js")).monthOf(new Date()))).some((entry) => entry.ownerId === one)).toBe(false);
+  });
+
   it("lets only a verified operator create a company and settle its bills", async () => {
     const { org } = await company();
     const bill = await api.orgBilling.close(org.code, "2026-01", [{ ownerId: "x", calls: 1, seconds: 60 }]);
@@ -158,6 +214,11 @@ describe("the plan in the app, and the operator", () => {
     expect(await api.institutions.membership(account!.id)).toMatchObject({ role: "admin", email: "jefa@ventaslima.pe" });
     // The same person cannot be made admin of a second company.
     expect((await api.call("/api/ops/companies", post({ name: "Otra", adminEmail: "jefa@ventaslima.pe" }))).status).toBe(409);
+
+    const pilot = await api.call(`/api/ops/companies/${org.code}/pilot`, post({}));
+    expect(pilot.status).toBe(201);
+    expect(((await pilot.json()) as { pilot: { active: boolean; maxEmployees: number } }).pilot).toMatchObject({ active: true, maxEmployees: 30 });
+    expect((await api.call(`/api/ops/companies/${org.code}/pilot`, post({}))).status).toBe(409);
 
     const settled = (await api.json(`/api/ops/statements/${bill.id}`, post({ status: "paid", reference: "transferencia BCP 0042" }))) as {
       statement: { status: string; reference: string };

@@ -754,3 +754,15 @@ CREATE TABLE IF NOT EXISTS org_statements (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (org_code, month)
 );
+
+-- The January pilot: one per company, its bill filed under month 'piloto'.
+-- Calls during it are marked so the monthly bill leaves them out.
+ALTER TABLE org_calls ADD COLUMN IF NOT EXISTS pilot BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE org_statements ADD COLUMN IF NOT EXISTS credit_cents INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS org_pilots (
+  org_code              TEXT PRIMARY KEY,
+  starts_at             TIMESTAMPTZ NOT NULL,
+  ends_at               TIMESTAMPTZ NOT NULL,
+  statement_id          BIGINT NOT NULL,
+  credited_statement_id BIGINT
+);

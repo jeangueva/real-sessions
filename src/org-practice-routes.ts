@@ -26,7 +26,7 @@ import { answerConversation, callOf, startCall } from "./training/conversation.j
 import { evaluateCall } from "./training/org-evaluation.js";
 import { tagUsage, usageStore } from "./usage.js";
 import { OrgError, requireCan } from "./org-routes-shared.js";
-import type { OrgBillingStore } from "./org-billing.js";
+import { inPilot, PILOT, type OrgBillingStore } from "./org-billing.js";
 import { callsAllowed } from "./org-billing-routes.js";
 
 export interface PracticeRouteDeps {
@@ -133,6 +133,15 @@ export async function practiceRoute(req: IncomingMessage, res: ServerResponse, p
     if (deps.billing && !(await callsAllowed(deps.billing, seat.org))) {
       throw new OrgError(402, "Tu empresa tiene un pago pendiente. Avísale a tu administrador para seguir practicando.");
     }
+    // During the pilot its calls are not billed by the month, and it holds
+    // at most so many people: someone new past that is told why.
+    const pilot = deps.billing ? inPilot(await deps.billing.pilot(code), new Date()) : false;
+    if (pilot && deps.billing) {
+      const people = await deps.billing.pilotUsage(code);
+      if (!people.some((person) => person.ownerId === owner) && people.length >= PILOT.maxEmployees) {
+        throw new OrgError(409, `El piloto de tu empresa ya tiene ${PILOT.maxEmployees} personas practicando. Avísale a tu administrador.`);
+      }
+    }
     const practiceId = newPracticeId();
     tagUsage({ sessionId: practiceId, feature: "org-practice" });
     const view = await startCall(
@@ -144,7 +153,7 @@ export async function practiceRoute(req: IncomingMessage, res: ServerResponse, p
       { language: scenario.language as never, difficulty: scenario.difficulty },
       deps.provider,
     );
-    await deps.billing?.callStarted({ practiceId, orgCode: code, ownerId: owner });
+    await deps.billing?.callStarted({ practiceId, orgCode: code, ownerId: owner, pilot });
     json(res, 201, { ...view, practiceId, scenario: brief(scenario) });
     return true;
   }
