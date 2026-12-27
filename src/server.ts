@@ -208,6 +208,7 @@ import { createOrgStore, type OrgStore } from "./org.js";
 import { orgRoute, seatOf } from "./org-routes.js";
 import { can as orgCan } from "./org-access.js";
 import { orgInviteRoute } from "./org-invite.js";
+import { companySignupRoute } from "./org-signup.js";
 import { createOrgPracticeStore, type OrgPracticeStore } from "./org-practice.js";
 import { createOrgBillingStore, type OrgBillingStore } from "./org-billing.js";
 import { isOperator, opsRoute, settleStatementPayment, type StatementCheckout } from "./org-billing-routes.js";
@@ -1973,6 +1974,23 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const handled = await orgInviteRoute(req, res, path, {
       accounts: ACCOUNTS, institutions: INSTITUTIONS, orgs: ORGS, ip: clientIp(req),
       json, readJson, limited, deliver, normalizeEmail, signIn,
+    });
+    if (handled) return;
+  }
+
+  // A company signing itself up from /empresas: no account yet either.
+  if (path.startsWith("/api/empresas/signup/")) {
+    const handled = await companySignupRoute(req, res, path, {
+      accounts: ACCOUNTS, institutions: INSTITUTIONS, orgs: ORGS, ip: clientIp(req),
+      json, readJson, limited, deliver, normalizeEmail, signIn,
+      recordLead: async (lead) => {
+        await recordQuietly(LEADS.add(lead));
+        await mail({
+          to: process.env.B2B_INBOX ?? "hello@getmockio.com",
+          subject: `Empresa registrada — ${lead.institution}`,
+          text: [`${lead.name}`, `Correo: ${lead.email}`, `Empresa: ${lead.institution}`, `Línea: ${lead.line}`, lead.message ?? ""].join("\n"),
+        });
+      },
     });
     if (handled) return;
   }

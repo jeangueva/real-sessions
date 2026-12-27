@@ -25,6 +25,7 @@ import { DevDataToggle } from "@/platform/DevDataToggle";
  * are the first thing a stranger sees, and a spinner in front of them would
  * trade a smaller download for a slower page.
  */
+const CompanySignup = lazy(() => import("@/platform/org/CompanySignup").then((m) => ({ default: m.CompanySignup })));
 const JoinCompany = lazy(() => import("@/platform/org/JoinCompany").then((m) => ({ default: m.JoinCompany })));
 const OrgHome = lazy(() => import("@/platform/org/OrgHome").then((m) => ({ default: m.OrgHome })));
 const OrgCall = lazy(() => import("@/platform/org/OrgCall").then((m) => ({ default: m.OrgCall })));
@@ -151,6 +152,7 @@ export function App() {
           }
         />
         <Route path="/verify" element={<ConfirmEmail />} />
+        <Route path="/empresas/registro" element={<Suspense fallback={null}><CompanySignup /></Suspense>} />
         <Route path="/unirse/:token" element={<Suspense fallback={null}><JoinCompany /></Suspense>} />
         {/* Outside the shell: reachable without an account, and linked from
             the footer, the sign-up screen and the payment provider. */}

@@ -106,7 +106,7 @@ export interface Panel {
 }
 
 export class OrgApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly body: Record<string, unknown> = {}) {
     super(message);
   }
 }
@@ -124,7 +124,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new OrgApiError("No hay conexión. Revisa tu internet e intenta de nuevo.", 0);
   }
   const payload = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new OrgApiError(payload.error ?? `No se pudo completar (${response.status}).`, response.status);
+  if (!response.ok) throw new OrgApiError(payload.error ?? `No se pudo completar (${response.status}).`, response.status, payload as Record<string, unknown>);
   return payload;
 }
 
@@ -347,3 +347,17 @@ export function monthName(month: string): string {
   const name = new Date(Date.UTC(year, index - 1, 15)).toLocaleDateString("es-PE", { month: "long", year: "numeric", timeZone: "UTC" });
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
+
+export interface CompanySignupForm {
+  name: string;
+  email: string;
+  phone: string;
+  company: string;
+  line: string;
+  size: string;
+}
+
+export const requestSignupCode = (form: CompanySignupForm) => call<{ sent: boolean }>("/api/empresas/signup/code", post(form));
+export const verifySignupCode = (email: string, code: string) =>
+  call<{ company: { code: string; name: string } }>("/api/empresas/signup/verify", post({ email, code }));
+export const requestCompanyAccess = (name: string, email: string) => call<{ sent: boolean }>("/api/empresas/signup/access", post({ name, email }));

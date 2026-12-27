@@ -163,6 +163,28 @@ export function orgCodeEmail(email: string, code: string, company: string): Emai
   });
 }
 
+export function companySignupEmail(email: string, code: string, company: string): EmailMessage {
+  return compose(email, `${code} es tu código para crear ${company} en Mockio`, {
+    heading: `Tu código: ${code}`,
+    body: [
+      `Con este código se crea el espacio de ${company} en Mockio, y tú quedas como administrador.`,
+      "Escríbelo en la pantalla donde lo pediste. Vence en 10 minutos.",
+    ],
+    footnote: "Si no pediste este código, ignora este correo: nada se crea sin él.",
+  });
+}
+
+export function companyAccessRequestEmail(admin: string, company: string, who: { name: string; email: string }): EmailMessage {
+  return compose(admin, `${who.name} pide entrar a ${company} en Mockio`, {
+    heading: `${who.name} pide entrar a ${company}`,
+    body: [
+      `${who.name} (${who.email}) quiso crear una cuenta de empresa en Mockio con el dominio de ${company}, que ya tiene la suya.`,
+      "Si le toca practicar o dirigir un equipo, mándale el link de invitación de su equipo desde Gestión, en Mockio.",
+    ],
+    footnote: "Si no conoces a esta persona, ignora este correo: no entra sin tu link.",
+  });
+}
+
 export function resetEmail(email: string, url: string): EmailMessage {
   return compose(email, "Reset your Mockio password", {
     heading: "Reset your password",
