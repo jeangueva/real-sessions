@@ -92,7 +92,7 @@ describe.each(LOCALES)("%s", (locale) => {
     // the list the server actually calls. A vendor added to the code and not
     // to this list is the failure — the test is here so the two move together.
     const text = JSON.stringify(privacyFor(locale)).toLowerCase();
-    for (const vendor of ["render", "openrouter", "deepgram", "resend", "mercado pago"]) {
+    for (const vendor of ["railway", "groq", "deepinfra", "openrouter", "resend", "mercado pago"]) {
       expect(text, vendor).toContain(vendor);
     }
   });
