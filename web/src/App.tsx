@@ -4,7 +4,7 @@ import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PublicLanding } from "@/components/PublicLanding";
 import { WorkspaceHome } from "@/platform/WorkspaceHome";
-import { Privacy, Terms } from "@/legal/LegalPage";
+import { CompanyTerms, EmployeePrivacy, Privacy, Terms } from "@/legal/LegalPage";
 import { SignIn } from "@/platform/SignIn";
 import { ResetPassword } from "@/platform/ResetPassword";
 import { Unsubscribe } from "@/platform/Unsubscribe";
@@ -25,6 +25,7 @@ import { DevDataToggle } from "@/platform/DevDataToggle";
  * are the first thing a stranger sees, and a spinner in front of them would
  * trade a smaller download for a slower page.
  */
+const CompanySignup = lazy(() => import("@/platform/org/CompanySignup").then((m) => ({ default: m.CompanySignup })));
 const JoinCompany = lazy(() => import("@/platform/org/JoinCompany").then((m) => ({ default: m.JoinCompany })));
 const OrgHome = lazy(() => import("@/platform/org/OrgHome").then((m) => ({ default: m.OrgHome })));
 const OrgCall = lazy(() => import("@/platform/org/OrgCall").then((m) => ({ default: m.OrgCall })));
@@ -113,6 +114,8 @@ export function App() {
         <Route path="/entrevistas" element={<PublicLanding />} />
         <Route path="/afiliados" element={<Suspense fallback={null}><AffiliatesPage /></Suspense>} />
         <Route path="/empresas" element={<Suspense fallback={null}><EmpresasPage /></Suspense>} />
+        <Route path="/empresas/terminos" element={<CompanyTerms />} />
+        <Route path="/empresas/privacidad" element={<EmployeePrivacy />} />
         <Route path="/empresas/demo" element={<Suspense fallback={null}><EmpresasDemo /></Suspense>} />
         <Route path="/instituciones" element={<Suspense fallback={null}><InstitutionsPage /></Suspense>} />
         <Route path="/signin" element={<SignIn />} />
@@ -149,6 +152,7 @@ export function App() {
           }
         />
         <Route path="/verify" element={<ConfirmEmail />} />
+        <Route path="/empresas/registro" element={<Suspense fallback={null}><CompanySignup /></Suspense>} />
         <Route path="/unirse/:token" element={<Suspense fallback={null}><JoinCompany /></Suspense>} />
         {/* Outside the shell: reachable without an account, and linked from
             the footer, the sign-up screen and the payment provider. */}

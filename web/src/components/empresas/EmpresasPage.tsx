@@ -81,6 +81,9 @@ export function EmpresasPage() {
                   Pedir un piloto
                 </Action>
               </a>
+              <Link to="/empresas/registro" className="focus-ring inline-flex items-center rounded-full text-base font-semibold text-cream-bright underline underline-offset-4">
+                Crear la cuenta sin tarjeta
+              </Link>
               <Link to="/empresas/demo" className="focus-ring group inline-flex items-center gap-1 rounded-full text-base font-semibold text-accent-text">
                 Ver la demo del panel
                 <ArrowRight aria-hidden className="h-4 w-4 transition-transform duration-200 ease-press group-hover:translate-x-0.5" />
@@ -309,6 +312,10 @@ function LeadForm() {
         <Action type="submit" withArrow disabled={state === "sending"} className="px-6 py-3 text-base">
           Pedir un piloto
         </Action>
+        <p className="mt-3 text-xs text-cream-dim">
+          Lee los <Link to="/empresas/terminos" className="underline underline-offset-2">términos para empresas</Link> y el{" "}
+          <Link to="/empresas/privacidad" className="underline underline-offset-2">aviso de privacidad para empleados</Link>.
+        </p>
       </div>
     </form>
   );

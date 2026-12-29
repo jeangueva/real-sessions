@@ -10,6 +10,7 @@ import {
 } from "@/lib/voice";
 import type { VoiceProfile } from "@/lib/voice";
 import { createDeepgramInput, deepgramInputSupported } from "@/lib/deepgram-input";
+import { createPhraseInput } from "@/lib/phrase-input";
 import { fetchVoiceConfig } from "@/lib/api";
 
 /**
@@ -96,6 +97,8 @@ export function useVoice({
    * back to the browser when a better option was available.
    */
   const [live, setLive] = useState<boolean | null>(null);
+  /** Whether the live input is Whisper by phrase rather than Deepgram's stream. */
+  const [byPhrase, setByPhrase] = useState(false);
   /**
    * Whether the interviewer speaks with a real cloud voice (`true`), the
    * browser's synthesiser (`false`), or `null` while `/api/voice/config` is
@@ -109,6 +112,7 @@ export function useVoice({
       .then((config) => {
         if (cancelled) return;
         setLive(config.live && deepgramInputSupported());
+        setByPhrase(config.stt === "phrase");
         setAura(config.speech);
       })
       // A failure here means browser speech, which is the safe default.
@@ -125,8 +129,11 @@ export function useVoice({
 
   const input = useMemo(
     // Languages the live transcription does not hear go to the browser's own.
-    () => (live && hasLiveStt(language) ? createDeepgramInput(language, practiceId ?? undefined) : createSpeechInput(bcp47)),
-    [live, language, bcp47, practiceId],
+    () =>
+      live && hasLiveStt(language)
+        ? (byPhrase ? createPhraseInput : createDeepgramInput)(language, practiceId ?? undefined)
+        : createSpeechInput(bcp47),
+    [live, byPhrase, language, bcp47, practiceId],
   );
   // Rebuilt when the profile changes, which happens once — when the session
   // reports which interviewer it gave you.

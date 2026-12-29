@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { Action, Notice, Panel } from "@/design-system";
 import { AuthLayout } from "../AuthLayout";
@@ -91,6 +91,13 @@ export function JoinCompany() {
                   <input type="checkbox" className="mt-1" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
                   Entiendo que mi jefe verá mis prácticas en este equipo.
                 </label>
+                <p className="text-xs text-cream-dim">
+                  Qué datos se guardan, quién los ve y tus derechos:{" "}
+                  <Link to="/empresas/privacidad" target="_blank" className="font-semibold text-accent-text underline underline-offset-2">
+                    aviso de privacidad
+                  </Link>
+                  .
+                </p>
                 {invite.full && <Notice tone="error">Tu empresa ya usó todos sus cupos. Avísale a tu jefe.</Notice>}
                 <Action type="submit" disabled={busy || !accepted || invite.full || name.trim().length < 2 || !email.includes("@")}>
                   {busy ? "Enviando…" : "Enviarme el código"}

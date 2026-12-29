@@ -10,6 +10,7 @@ import {
   legalLocale,
   type LegalDocument,
 } from "./content";
+import { companyDraft, companyTerms, employeePrivacy } from "./empresas";
 
 /**
  * The terms and the privacy policy.
@@ -122,4 +123,44 @@ export function Privacy() {
 export function Terms() {
   const { locale } = useLocale();
   return <Shell document={termsFor(legalLocale(locale))} />;
+}
+
+/**
+ * The company documents: Spanish only, with their own draft guard, since
+ * their placeholders (the company that signs, its RUC, the data bank's
+ * registration) are not the personal app's.
+ */
+function CompanyShell({ document: doc, other }: { document: LegalDocument; other: { to: string; label: string } }) {
+  return (
+    <main className="min-h-dvh bg-surface-base" lang="es">
+      <div className="mx-auto flex max-w-2xl flex-col gap-10 px-6 py-16">
+        <Link
+          to="/empresas"
+          className="focus-ring inline-flex w-fit items-center gap-2 rounded py-1.5 text-xs text-cream-dim transition-colors hover:text-cream-bright"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Mockio para empresas
+        </Link>
+        {companyDraft() && (
+          <p role="alert" className="rounded-2xl border border-line-strong p-4 text-sm text-cream-bright">
+            Este documento no está terminado. La razón social, el RUC, el domicilio y la inscripción del banco de datos siguen siendo marcadores, y falta la revisión de un abogado.
+          </p>
+        )}
+        <Body document={doc} />
+        <p className="border-t border-line pt-6 text-xs text-cream-faint">
+          <Link to={other.to} className="focus-ring inline-flex items-center rounded py-1.5 underline underline-offset-4 hover:text-cream-bright">
+            {other.label}
+          </Link>
+        </p>
+      </div>
+    </main>
+  );
+}
+
+export function CompanyTerms() {
+  return <CompanyShell document={companyTerms()} other={{ to: "/empresas/privacidad", label: employeePrivacy().title }} />;
+}
+
+export function EmployeePrivacy() {
+  return <CompanyShell document={employeePrivacy()} other={{ to: "/empresas/terminos", label: companyTerms().title }} />;
 }

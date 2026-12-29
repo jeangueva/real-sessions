@@ -56,3 +56,16 @@ describe("/empresas/demo", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("the company legal pages", () => {
+  it("say the price as decided, that no audio is kept, and that they are unfinished while placeholders remain", async () => {
+    const { CompanyTerms, EmployeePrivacy } = await import("@/legal/LegalPage");
+    const { unmount } = render(<MemoryRouter><CompanyTerms /></MemoryRouter>);
+    expect(screen.getByRole("alert")).toHaveTextContent("no está terminado");
+    expect(screen.getByText(/S\/59 al mes más IGV por hasta 20 empleados activos/)).toBeInTheDocument();
+    unmount();
+    render(<MemoryRouter><EmployeePrivacy /></MemoryRouter>);
+    expect(screen.getByText(/No se guarda el audio de tu voz/)).toBeInTheDocument();
+    expect(screen.getByText(/Proveedores fuera del Perú/)).toBeInTheDocument();
+  });
+});

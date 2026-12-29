@@ -8,6 +8,7 @@ import {
   createTeam,
   DIFFICULTY,
   draftFromScript,
+  readManual,
   fetchAssignments,
   fetchMembers,
   fetchOrgSeat,
@@ -242,6 +243,7 @@ function Scenarios({ admin, teams, ownTeam }: { admin: boolean; teams: Team[]; o
   const [mode, setMode] = useState<"none" | "template" | "script">("none");
   const [teamId, setTeamId] = useState<number | null>(admin ? null : ownTeam);
   const [script, setScript] = useState("");
+  const [manual, setManual] = useState<string | null>(null);
   const [proposals, setProposals] = useState<ScenarioDraft[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -251,6 +253,21 @@ function Scenarios({ admin, teams, ownTeam }: { admin: boolean; teams: Team[]; o
     void load();
     fetchTemplates().then(({ templates }) => setTemplates(templates)).catch(() => setTemplates([]));
   }, [load]);
+
+  const readFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const read = await readManual(file);
+      setScript(read.text);
+      setManual(`${read.filename}: ${read.pages} ${read.pages === 1 ? "página" : "páginas"}${read.truncated ? ". Es largo: se usa el comienzo" : ""}.`);
+    } catch (caught) {
+      setError(failed(caught, "No se pudo leer ese archivo."));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const teamName = (id: number | null) => (id === null ? "Toda la empresa" : teams.find((team) => team.id === id)?.name ?? "Equipo");
 
@@ -350,6 +367,20 @@ function Scenarios({ admin, teams, ownTeam }: { admin: boolean; teams: Team[]; o
               Pega el guion o el manual de atención, o describe la llamada en dos líneas
               <textarea className="field-control min-h-40 text-sm text-cream-bright" value={script} onChange={(e) => setScript(e.target.value)} maxLength={40000} />
             </label>
+            <label className="flex cursor-pointer flex-wrap items-center gap-2 text-sm font-semibold text-accent-text">
+              <input
+                type="file"
+                accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                className="sr-only"
+                disabled={busy}
+                onChange={(event) => {
+                  void readFile(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+              O sube el manual en PDF o Word
+            </label>
+            {manual && <p role="status" className="text-xs text-cream-dim">{manual} Cada paso dirá de qué página salió.</p>}
             <Action type="submit" disabled={busy || script.trim().length < 10}>
               {busy ? "Preparando escenarios…" : "Proponer escenarios"}
             </Action>

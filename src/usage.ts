@@ -95,6 +95,8 @@ export function voiceRates(env: NodeJS.ProcessEnv = process.env) {
   return {
     /** Deepgram streaming transcription, per minute of audio. */
     sttPerMinute: rate("USAGE_DEEPGRAM_STT_USD_PER_MIN", 0.0077),
+    /** Whisper large-v3-turbo on Groq, per hour of audio, billed 10 seconds at least per request. */
+    whisperPerHour: rate("USAGE_GROQ_STT_USD_PER_HOUR", 0.04),
     /** Spoken output, per thousand characters, by vendor. */
     ttsPer1kChars: {
       deepgram: rate("USAGE_DEEPGRAM_TTS_USD_PER_1K_CHARS", 0.03),
@@ -230,6 +232,25 @@ export function recordTranscription(seconds: number, owner: string, practiceId?:
       cacheReadTokens: 0,
       units: Math.round(seconds),
       costUsd: (seconds / 60) * voiceRates().sttPerMinute,
+      estimated: true,
+    },
+    owner,
+    practiceId ? { sessionId: practiceId, feature: "org-practice" } : {},
+  );
+}
+
+/** One phrase transcribed by Whisper on Groq, which bills 10 seconds at least. */
+export function recordPhraseTranscription(seconds: number, owner: string, practiceId?: string): void {
+  if (!(seconds > 0)) return;
+  emit(
+    {
+      kind: "stt",
+      model: "whisper",
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      units: Math.round(seconds),
+      costUsd: (Math.max(10, seconds) / 3600) * voiceRates().whisperPerHour,
       estimated: true,
     },
     owner,

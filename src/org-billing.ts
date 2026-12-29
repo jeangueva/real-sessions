@@ -33,6 +33,36 @@ export const PRICE = {
   dueDay: 10,
 } as const;
 
+/**
+ * The January pilot: S/199 + IGV for 30 days and up to 30 employees, with
+ * the payment taken off the first monthly bill if the company stays. Calls
+ * during the pilot are not billed by the month.
+ */
+export const PILOT = {
+  subtotalCents: 19_900,
+  days: 30,
+  maxEmployees: 30,
+  /** Days after activation the pilot's bill is due. */
+  dueDays: 7,
+} as const;
+
+/** The statement month a pilot's bill is filed under. */
+export const PILOT_MONTH = "piloto";
+
+export interface Pilot {
+  orgCode: string;
+  startsAt: string;
+  endsAt: string;
+  statementId: number;
+  /** The monthly bill the pilot's payment was taken off, once it has been. */
+  creditedStatementId: number | null;
+}
+
+/** Whether a pilot covers this instant. */
+export function inPilot(pilot: Pilot | null, at: Date): boolean {
+  return pilot !== null && at.getTime() >= Date.parse(pilot.startsAt) && at.getTime() < Date.parse(pilot.endsAt);
+}
+
 /** One call never counts for more than this. */
 export const CALL_CAP_SECONDS = 20 * 60;
 
@@ -106,6 +136,8 @@ export interface Statement extends Amount {
   paidAt: string | null;
   /** The Mercado Pago payment id, "transferencia", or why it was waived. */
   reference: string | null;
+  /** Taken off the subtotal: the pilot's payment, on the first bill after it. */
+  creditCents: number;
   createdAt: string;
 }
 
@@ -115,24 +147,40 @@ export function overdue(statement: Statement, now: Date): boolean {
 }
 
 export interface OrgBillingStore {
-  /** A call began. Idempotent on the practice id. */
-  callStarted(input: { practiceId: string; orgCode: string; ownerId: string; at?: Date }): Promise<void>;
+  /** A call began. Idempotent on the practice id. A pilot call is never billed by the month. */
+  callStarted(input: { practiceId: string; orgCode: string; ownerId: string; at?: Date; pilot?: boolean }): Promise<void>;
   /** The employee sent something on a call: its end moves here. */
   callTouched(practiceId: string, at?: Date): Promise<void>;
-  /** Each employee's calls and seconds in a month. */
-  usage(orgCode: string, month: string): Promise<EmployeeMinutes[]>;
+  /** Each employee's calls and seconds in a month: billable ones, or all of them. */
+  usage(orgCode: string, month: string, which?: "billable" | "all"): Promise<EmployeeMinutes[]>;
+  /** Each employee's calls during the pilot. */
+  pilotUsage(orgCode: string): Promise<EmployeeMinutes[]>;
+  pilot(orgCode: string): Promise<Pilot | null>;
+  /** Starts the pilot and files its bill; the existing pilot when there is one. */
+  startPilot(orgCode: string, at?: Date): Promise<Pilot>;
+  creditPilot(orgCode: string, statementId: number): Promise<void>;
   /** The practice ids of a month's calls, to read what they cost Mockio. */
   callIds(orgCode: string, month: string): Promise<string[]>;
   statements(orgCode: string): Promise<Statement[]>;
   statement(id: number): Promise<Statement | null>;
   /** Writes a closed month's bill; the existing one when it is already there. */
-  close(orgCode: string, month: string, usage: EmployeeMinutes[]): Promise<Statement>;
+  close(orgCode: string, month: string, usage: EmployeeMinutes[], creditCents?: number): Promise<Statement>;
   settle(id: number, status: Exclude<StatementStatus, "open">, reference: string, at?: Date): Promise<Statement | null>;
 }
 
-function statementFrom(orgCode: string, month: string, usage: EmployeeMinutes[]) {
+/** An amount with a credit taken off its subtotal, IGV worked out again. */
+function withCredit(amount: Amount, creditCents: number): Amount & { creditCents: number } {
+  const credit = Math.min(Math.max(0, creditCents), amount.subtotalCents);
+  if (credit === 0) return { ...amount, creditCents: 0 };
+  const subtotalCents = amount.subtotalCents - credit;
+  const igvCents = Math.round(subtotalCents * PRICE.igvRate);
+  return { ...amount, subtotalCents, igvCents, totalCents: subtotalCents + igvCents, creditCents: credit };
+}
+
+function statementFrom(orgCode: string, month: string, usage: EmployeeMinutes[], creditCents = 0) {
   const active = usage.filter((entry) => entry.calls > 0).length;
-  const amount = priceFor(active);
+  const priced = priceFor(active);
+  const amount = withCredit(priced, creditCents);
   return {
     ...amount,
     orgCode,
@@ -140,33 +188,66 @@ function statementFrom(orgCode: string, month: string, usage: EmployeeMinutes[])
     minutes: usage.reduce((sum, entry) => sum + minutesOf(entry.seconds), 0),
     // Nobody practised: nothing to pay, and nothing to chase.
     status: (amount.totalCents === 0 ? "waived" : "open") as StatementStatus,
-    reference: amount.totalCents === 0 ? "sin actividad" : null,
+    reference: amount.totalCents > 0 ? null : priced.totalCents === 0 ? "sin actividad" : "cubierta por el piloto",
     dueAt: dueAtFor(month).toISOString(),
   };
 }
 
 class MemoryOrgBillingStore implements OrgBillingStore {
-  private readonly calls = new Map<string, { orgCode: string; ownerId: string; startedAt: number; lastAt: number }>();
+  private readonly calls = new Map<string, { orgCode: string; ownerId: string; startedAt: number; lastAt: number; pilot: boolean }>();
   private readonly bills: Statement[] = [];
+  private readonly pilots = new Map<string, Pilot>();
 
-  async callStarted({ practiceId, orgCode, ownerId, at = new Date() }: { practiceId: string; orgCode: string; ownerId: string; at?: Date }) {
-    if (!this.calls.has(practiceId)) this.calls.set(practiceId, { orgCode, ownerId, startedAt: at.getTime(), lastAt: at.getTime() });
+  async callStarted({ practiceId, orgCode, ownerId, at = new Date(), pilot = false }: { practiceId: string; orgCode: string; ownerId: string; at?: Date; pilot?: boolean }) {
+    if (!this.calls.has(practiceId)) this.calls.set(practiceId, { orgCode, ownerId, startedAt: at.getTime(), lastAt: at.getTime(), pilot });
   }
-  async callTouched(practiceId: string, at = new Date()) {
-    const call = this.calls.get(practiceId);
-    if (call && at.getTime() > call.lastAt) call.lastAt = at.getTime();
-  }
-  async usage(orgCode: string, month: string) {
-    const { from, to } = monthBounds(month);
+  private sum(match: (call: { orgCode: string; startedAt: number; pilot: boolean }) => boolean) {
     const by = new Map<string, EmployeeMinutes>();
     for (const call of this.calls.values()) {
-      if (call.orgCode !== orgCode || call.startedAt < from.getTime() || call.startedAt >= to.getTime()) continue;
+      if (!match(call)) continue;
       const entry = by.get(call.ownerId) ?? { ownerId: call.ownerId, calls: 0, seconds: 0 };
       entry.calls += 1;
       entry.seconds += Math.min(CALL_CAP_SECONDS, Math.round((call.lastAt - call.startedAt) / 1000));
       by.set(call.ownerId, entry);
     }
     return [...by.values()];
+  }
+  async pilotUsage(orgCode: string) {
+    return this.sum((call) => call.orgCode === orgCode && call.pilot);
+  }
+  async pilot(orgCode: string) {
+    return this.pilots.get(orgCode) ?? null;
+  }
+  async startPilot(orgCode: string, at = new Date()) {
+    const existing = this.pilots.get(orgCode);
+    if (existing) return existing;
+    const amount = pilotAmount();
+    const bill: Statement = {
+      ...amount, orgCode, month: PILOT_MONTH, minutes: 0, status: "open", creditCents: 0,
+      dueAt: new Date(at.getTime() + PILOT.dueDays * DAY_MS).toISOString(), paidAt: null, reference: null,
+      id: this.bills.length + 1, createdAt: at.toISOString(),
+    };
+    this.bills.push(bill);
+    const pilot: Pilot = {
+      orgCode, startsAt: at.toISOString(), endsAt: new Date(at.getTime() + PILOT.days * DAY_MS).toISOString(),
+      statementId: bill.id, creditedStatementId: null,
+    };
+    this.pilots.set(orgCode, pilot);
+    return pilot;
+  }
+  async creditPilot(orgCode: string, statementId: number) {
+    const pilot = this.pilots.get(orgCode);
+    if (pilot && pilot.creditedStatementId === null) pilot.creditedStatementId = statementId;
+  }
+  async callTouched(practiceId: string, at = new Date()) {
+    const call = this.calls.get(practiceId);
+    if (call && at.getTime() > call.lastAt) call.lastAt = at.getTime();
+  }
+  async usage(orgCode: string, month: string, which: "billable" | "all" = "billable") {
+    const { from, to } = monthBounds(month);
+    return this.sum(
+      (call) => call.orgCode === orgCode && call.startedAt >= from.getTime() && call.startedAt < to.getTime() && (which === "all" || !call.pilot),
+    );
   }
   async callIds(orgCode: string, month: string) {
     const { from, to } = monthBounds(month);
@@ -180,11 +261,11 @@ class MemoryOrgBillingStore implements OrgBillingStore {
   async statement(id: number) {
     return this.bills.find((bill) => bill.id === id) ?? null;
   }
-  async close(orgCode: string, month: string, usage: EmployeeMinutes[]) {
+  async close(orgCode: string, month: string, usage: EmployeeMinutes[], creditCents = 0) {
     const existing = this.bills.find((bill) => bill.orgCode === orgCode && bill.month === month);
     if (existing) return existing;
     const bill: Statement = {
-      ...statementFrom(orgCode, month, usage),
+      ...statementFrom(orgCode, month, usage, creditCents),
       id: this.bills.length + 1,
       paidAt: null,
       createdAt: new Date().toISOString(),
@@ -214,6 +295,7 @@ function rowToStatement(row: Record<string, unknown>): Statement {
     dueAt: new Date(row.due_at as string).toISOString(),
     paidAt: row.paid_at ? new Date(row.paid_at as string).toISOString() : null,
     reference: (row.reference as string | null) ?? null,
+    creditCents: Number(row.credit_cents ?? 0),
     createdAt: new Date(row.created_at as string).toISOString(),
   };
 }
@@ -221,26 +303,68 @@ function rowToStatement(row: Record<string, unknown>): Statement {
 class PostgresOrgBillingStore implements OrgBillingStore {
   constructor(private readonly pool: DbPool) {}
 
-  async callStarted({ practiceId, orgCode, ownerId, at = new Date() }: { practiceId: string; orgCode: string; ownerId: string; at?: Date }) {
+  async callStarted({ practiceId, orgCode, ownerId, at = new Date(), pilot = false }: { practiceId: string; orgCode: string; ownerId: string; at?: Date; pilot?: boolean }) {
     await this.pool.query(
-      `INSERT INTO org_calls (practice_id, org_code, owner_id, started_at, last_at) VALUES ($1, $2, $3, $4, $4)
+      `INSERT INTO org_calls (practice_id, org_code, owner_id, started_at, last_at, pilot) VALUES ($1, $2, $3, $4, $4, $5)
        ON CONFLICT (practice_id) DO NOTHING`,
-      [practiceId, orgCode, ownerId, at.toISOString()],
+      [practiceId, orgCode, ownerId, at.toISOString(), pilot],
+    );
+  }
+  private async sum(where: string, params: unknown[]) {
+    const { rows } = await this.pool.query(
+      `SELECT owner_id, count(*)::int AS calls,
+              sum(LEAST(${CALL_CAP_SECONDS}, round(extract(epoch FROM last_at - started_at))::int))::int AS seconds
+         FROM org_calls WHERE ${where} GROUP BY owner_id`,
+      params,
+    );
+    return rows.map((row: Record<string, unknown>) => ({ ownerId: String(row.owner_id), calls: Number(row.calls), seconds: Number(row.seconds ?? 0) }));
+  }
+  async pilotUsage(orgCode: string) {
+    return this.sum(`org_code = $1 AND pilot`, [orgCode]);
+  }
+  async pilot(orgCode: string) {
+    const { rows } = await this.pool.query(`SELECT * FROM org_pilots WHERE org_code = $1`, [orgCode]);
+    const row = rows[0];
+    return row
+      ? {
+          orgCode: String(row.org_code),
+          startsAt: new Date(row.starts_at).toISOString(),
+          endsAt: new Date(row.ends_at).toISOString(),
+          statementId: Number(row.statement_id),
+          creditedStatementId: row.credited_statement_id === null ? null : Number(row.credited_statement_id),
+        }
+      : null;
+  }
+  async startPilot(orgCode: string, at = new Date()) {
+    const existing = await this.pilot(orgCode);
+    if (existing) return existing;
+    const amount = pilotAmount();
+    const { rows } = await this.pool.query(
+      `INSERT INTO org_statements (org_code, month, active_employees, minutes, subtotal_cents, igv_cents, total_cents, status, due_at)
+       VALUES ($1, $2, 0, 0, $3, $4, $5, 'open', $6) ON CONFLICT (org_code, month) DO UPDATE SET org_code = EXCLUDED.org_code RETURNING id`,
+      [orgCode, PILOT_MONTH, amount.subtotalCents, amount.igvCents, amount.totalCents, new Date(at.getTime() + PILOT.dueDays * DAY_MS).toISOString()],
+    );
+    await this.pool.query(
+      `INSERT INTO org_pilots (org_code, starts_at, ends_at, statement_id) VALUES ($1, $2, $3, $4) ON CONFLICT (org_code) DO NOTHING`,
+      [orgCode, at.toISOString(), new Date(at.getTime() + PILOT.days * DAY_MS).toISOString(), rows[0].id],
+    );
+    return (await this.pilot(orgCode))!;
+  }
+  async creditPilot(orgCode: string, statementId: number) {
+    await this.pool.query(
+      `UPDATE org_pilots SET credited_statement_id = $2 WHERE org_code = $1 AND credited_statement_id IS NULL`,
+      [orgCode, statementId],
     );
   }
   async callTouched(practiceId: string, at = new Date()) {
     await this.pool.query(`UPDATE org_calls SET last_at = GREATEST(last_at, $2) WHERE practice_id = $1`, [practiceId, at.toISOString()]);
   }
-  async usage(orgCode: string, month: string) {
+  async usage(orgCode: string, month: string, which: "billable" | "all" = "billable") {
     const { from, to } = monthBounds(month);
-    const { rows } = await this.pool.query(
-      `SELECT owner_id, count(*)::int AS calls,
-              sum(LEAST($4::int, round(extract(epoch FROM last_at - started_at))::int))::int AS seconds
-         FROM org_calls WHERE org_code = $1 AND started_at >= $2 AND started_at < $3
-        GROUP BY owner_id`,
-      [orgCode, from.toISOString(), to.toISOString(), CALL_CAP_SECONDS],
+    return this.sum(
+      `org_code = $1 AND started_at >= $2 AND started_at < $3${which === "all" ? "" : " AND NOT pilot"}`,
+      [orgCode, from.toISOString(), to.toISOString()],
     );
-    return rows.map((row: Record<string, unknown>) => ({ ownerId: String(row.owner_id), calls: Number(row.calls), seconds: Number(row.seconds ?? 0) }));
   }
   async callIds(orgCode: string, month: string) {
     const { from, to } = monthBounds(month);
@@ -258,12 +382,12 @@ class PostgresOrgBillingStore implements OrgBillingStore {
     const { rows } = await this.pool.query(`SELECT * FROM org_statements WHERE id = $1`, [id]);
     return rows[0] ? rowToStatement(rows[0]) : null;
   }
-  async close(orgCode: string, month: string, usage: EmployeeMinutes[]) {
-    const bill = statementFrom(orgCode, month, usage);
+  async close(orgCode: string, month: string, usage: EmployeeMinutes[], creditCents = 0) {
+    const bill = statementFrom(orgCode, month, usage, creditCents);
     await this.pool.query(
-      `INSERT INTO org_statements (org_code, month, active_employees, minutes, subtotal_cents, igv_cents, total_cents, status, due_at, reference)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (org_code, month) DO NOTHING`,
-      [orgCode, month, bill.activeEmployees, bill.minutes, bill.subtotalCents, bill.igvCents, bill.totalCents, bill.status, bill.dueAt, bill.reference],
+      `INSERT INTO org_statements (org_code, month, active_employees, minutes, subtotal_cents, igv_cents, total_cents, status, due_at, reference, credit_cents)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (org_code, month) DO NOTHING`,
+      [orgCode, month, bill.activeEmployees, bill.minutes, bill.subtotalCents, bill.igvCents, bill.totalCents, bill.status, bill.dueAt, bill.reference, bill.creditCents],
     );
     const { rows } = await this.pool.query(`SELECT * FROM org_statements WHERE org_code = $1 AND month = $2`, [orgCode, month]);
     return rowToStatement(rows[0]);
@@ -278,6 +402,13 @@ class PostgresOrgBillingStore implements OrgBillingStore {
   }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function pilotAmount(): Amount {
+  const igvCents = Math.round(PILOT.subtotalCents * PRICE.igvRate);
+  return { activeEmployees: 0, subtotalCents: PILOT.subtotalCents, igvCents, totalCents: PILOT.subtotalCents + igvCents };
+}
+
 export function createOrgBillingStore(pool: DbPool | null): OrgBillingStore {
   return pool ? new PostgresOrgBillingStore(pool) : new MemoryOrgBillingStore();
 }
@@ -289,9 +420,22 @@ export function createOrgBillingStore(pool: DbPool | null): OrgBillingStore {
  */
 export async function closeFinishedMonths(store: OrgBillingStore, orgCode: string, since: Date, now = new Date()): Promise<Statement[]> {
   const current = monthOf(now);
-  const have = new Set((await store.statements(orgCode)).map((bill) => bill.month));
+  const bills = await store.statements(orgCode);
+  const have = new Set(bills.map((bill) => bill.month));
+  const pilot = await store.pilot(orgCode);
+  // The pilot's payment comes off the first bill with a charge once the pilot
+  // is over, only if it was paid: a waived pilot was free, not prepaid.
+  const pilotPaid = pilot !== null && bills.find((bill) => bill.id === pilot.statementId)?.status === "paid";
+  let credit = pilotPaid && pilot.creditedStatementId === null ? PILOT.subtotalCents : 0;
   for (let month = monthOf(since); month < current; month = nextMonth(month)) {
-    if (!have.has(month)) await store.close(orgCode, month, await store.usage(orgCode, month));
+    if (have.has(month)) continue;
+    const usage = await store.usage(orgCode, month);
+    const applies = credit > 0 && monthBounds(month).to.getTime() > Date.parse(pilot!.endsAt) && priceFor(usage.filter((entry) => entry.calls > 0).length).subtotalCents > 0;
+    const bill = await store.close(orgCode, month, usage, applies ? credit : 0);
+    if (applies) {
+      await store.creditPilot(orgCode, bill.id);
+      credit = 0;
+    }
   }
   return store.statements(orgCode);
 }
@@ -299,7 +443,9 @@ export async function closeFinishedMonths(store: OrgBillingStore, orgCode: strin
 /** The month so far: who is active, their minutes, and what it would cost if it closed now. */
 export async function monthSoFar(store: OrgBillingStore, orgCode: string, now = new Date()) {
   const month = monthOf(now);
-  const usage = await store.usage(orgCode, month);
+  // Minutes count every call, pilot ones too; the estimate only what is billed.
+  const billable = new Set((await store.usage(orgCode, month)).filter((entry) => entry.calls > 0).map((entry) => entry.ownerId));
+  const usage = await store.usage(orgCode, month, "all");
   const people = usage
     .filter((entry) => entry.calls > 0)
     .map((entry) => {
@@ -313,5 +459,5 @@ export async function monthSoFar(store: OrgBillingStore, orgCode: string, now = 
       };
     })
     .sort((a, b) => b.minutes - a.minutes);
-  return { month, people, estimate: priceFor(people.length) };
+  return { month, people, estimate: priceFor(billable.size) };
 }

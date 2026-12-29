@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Action } from "@/design-system";
-import { fetchPlan, monthName, OrgApiError, payStatement, personName, soles, type Plan, type Statement } from "@/lib/org-api";
+import { fetchPlan, monthName, OrgApiError, payStatement, personName, soles, statementName, type Plan, type Statement } from "@/lib/org-api";
 
 /**
  * The company's plan: this month's minutes per person for whoever manages
@@ -50,6 +50,17 @@ export function OrgPlan() {
         <p role="alert" className="rounded-xl bg-step-soft px-4 py-3 text-sm font-semibold text-step-text">
           Hay una cuenta vencida: tus agentes no pueden empezar llamadas nuevas hasta que se pague.
         </p>
+      )}
+
+      {plan?.pilot?.active && (
+        <section className="rounded-2xl bg-surface-card p-5 shadow-[inset_0_0_0_1px_var(--line)]">
+          <p className="text-sm font-semibold text-accent-text">Piloto</p>
+          <p className="mt-1 text-sm text-cream-bright">
+            Hasta el {new Date(plan.pilot.endsAt).toLocaleDateString("es-PE", { day: "numeric", month: "long", timeZone: "America/Lima" })}.{" "}
+            {plan.pilot.employees} de {plan.pilot.maxEmployees} agentes ya practicaron.
+          </p>
+          <p className="mt-1 text-sm text-cream-dim">Las llamadas del piloto no se cobran por mes. Si siguen después, lo pagado se descuenta de la primera cuenta.</p>
+        </section>
       )}
 
       {plan?.estimate && (
@@ -110,9 +121,12 @@ export function OrgPlan() {
               {plan.statements.map((statement) => (
                 <li key={statement.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
-                    <p className="text-sm font-semibold text-cream-bright">{monthName(statement.month)}</p>
+                    <p className="text-sm font-semibold text-cream-bright">{statementName(statement)}</p>
                     <p className="text-xs text-cream-dim">
-                      {statement.activeEmployees} activos · {statement.minutes} min · {soles(statement.totalCents)}
+                      {statement.month === "piloto"
+                        ? `Hasta ${plan.pilot?.maxEmployees ?? 30} agentes · ${soles(statement.totalCents)}`
+                        : `${statement.activeEmployees} activos · ${statement.minutes} min · ${soles(statement.totalCents)}`}
+                      {statement.creditCents > 0 && ` · descontado el piloto (${soles(statement.creditCents)} + IGV)`}
                     </p>
                   </div>
                   {statement.status === "open" ? (

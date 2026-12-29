@@ -205,8 +205,10 @@ import { createPresenceStore, MAX_FRAME_CHARS, MAX_FRAMES, readPresence, type Pr
 import { kokoroConfigured, kokoroVoiceFor, personaIsMale, synthesizeKokoro } from "./voice/kokoro-tts.js";
 import { speechChain, VENDOR_OF } from "./voice/speech-chain.js";
 import { createOrgStore, type OrgStore } from "./org.js";
-import { orgRoute } from "./org-routes.js";
+import { orgRoute, seatOf } from "./org-routes.js";
+import { can as orgCan } from "./org-access.js";
 import { orgInviteRoute } from "./org-invite.js";
+import { companySignupRoute } from "./org-signup.js";
 import { createOrgPracticeStore, type OrgPracticeStore } from "./org-practice.js";
 import { createOrgBillingStore, type OrgBillingStore } from "./org-billing.js";
 import { isOperator, opsRoute, settleStatementPayment, type StatementCheckout } from "./org-billing-routes.js";
@@ -214,6 +216,7 @@ import { createInstitutionStore, seatHeld, type InstitutionStore } from "./insti
 import { COMMISSION_RATE, createAdvisorStore, normalizeCode, type AdvisorStore } from "./advisors.js";
 import { googleTtsConfigured, googleVoiceFor, synthesizeGoogle, wavenetVoiceFor } from "./voice/google-tts.js";
 import { azureConfigured, azureVoiceFor, synthesizeAzure } from "./voice/azure-tts.js";
+import { MAX_PHRASE_BYTES, phraseSttChosen, transcribePhrase } from "./voice/groq-stt.js";
 import { createDefenseQuestionStore, universityKey, type DefenseQuestionStore } from "./defense-questions.js";
 import {
   analyzeObservations,
@@ -242,6 +245,7 @@ import {
   meterProvider,
   MemoryUsageStore,
   recordSpeech,
+  recordPhraseTranscription,
   runWithUsage,
   practiceIdOf,
   setUsageStore,
@@ -1976,6 +1980,23 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (handled) return;
   }
 
+  // A company signing itself up from /empresas: no account yet either.
+  if (path.startsWith("/api/empresas/signup/")) {
+    const handled = await companySignupRoute(req, res, path, {
+      accounts: ACCOUNTS, institutions: INSTITUTIONS, orgs: ORGS, ip: clientIp(req),
+      json, readJson, limited, deliver, normalizeEmail, signIn,
+      recordLead: async (lead) => {
+        await recordQuietly(LEADS.add(lead));
+        await mail({
+          to: process.env.B2B_INBOX ?? "hello@getmockio.com",
+          subject: `Empresa registrada — ${lead.institution}`,
+          text: [`${lead.name}`, `Correo: ${lead.email}`, `Empresa: ${lead.institution}`, `Línea: ${lead.line}`, lead.message ?? ""].join("\n"),
+        });
+      },
+    });
+    if (handled) return;
+  }
+
   if (req.method === "POST" && path === "/api/accounts") {
     if (await limited(res, `signup:${clientIp(req)}`, RULES.signup)) return;
     const body = await readJson(req);
@@ -2491,7 +2512,12 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // Deliberately in front of the authentication gate: it is asked before the
     // microphone is opened, the answer is identical for everyone, and making
     // it authenticated cost a 401 on the first call of every session.
-    json(res, 200, { live: deepgramConfigured(), speech: ttsConfigured() || googleTtsConfigured() || azureConfigured() || kokoroConfigured() });
+    json(res, 200, {
+      live: deepgramConfigured() || phraseSttChosen(),
+      // How the live input hears: Deepgram's stream, or Whisper by phrase.
+      stt: phraseSttChosen() ? "phrase" : deepgramConfigured() ? "stream" : null,
+      speech: ttsConfigured() || googleTtsConfigured() || azureConfigured() || kokoroConfigured(),
+    });
     return;
   }
 
@@ -2838,6 +2864,42 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (await revoked(identity)) {
     res.setHeader("Set-Cookie", clearCookieHeader(secureCookies));
     return json(res, 401, { error: "Please sign in again." });
+  }
+
+  /**
+   * A company's manual or script, read to text for drafting scenarios. Each
+   * page is marked "[p. N]" so a checklist item can say where it came from.
+   * Nothing is stored: the text goes back to the page, which sends it on to
+   * the draft.
+   */
+  if (req.method === "POST" && path === "/api/org/manual") {
+    const seat = await seatOf(identity.id, INSTITUTIONS);
+    if (!seat) return json(res, 404, { error: "No perteneces a una empresa en Mockio." });
+    if (!orgCan(seat.member, "scenarios.edit")) return json(res, 403, { error: "Tu rol no permite hacer esto." });
+    if (await limited(res, `upload:${identity.id}`, RULES.upload)) return;
+    const upload = await readUpload(req, MAX_THESIS_BYTES);
+    if (!upload) return json(res, 400, { error: "Adjunta el manual en PDF o Word (.docx)." });
+    const kind = kindFor(upload.filename, upload.contentType);
+    if (!kind) return json(res, 415, { error: "Podemos leer PDF, Word (.docx) y texto." });
+    try {
+      const { pages, approximate } = await extractPages(upload.data, kind, 40, PROVIDER ? { provider: PROVIDER } : {});
+      const marked = pages
+        .map((page, index) => (page.trim() ? `[p. ${index + 1}${approximate ? " aprox." : ""}]\n${page.trim()}` : ""))
+        .filter(Boolean)
+        .join("\n\n");
+      if (marked.length < 10) return json(res, 422, { error: "No encontramos texto en ese archivo." });
+      // The draft reads up to 40,000 characters; a longer manual is cut and said so.
+      const limit = 40_000;
+      return json(res, 200, {
+        filename: upload.filename,
+        pages: pages.length,
+        text: marked.slice(0, limit),
+        truncated: marked.length > limit,
+      });
+    } catch (error) {
+      if (error instanceof ExtractionError) return json(res, 422, { error: error.message });
+      throw error;
+    }
   }
 
   // The company workspace: roles are checked inside, on every route.
@@ -3386,6 +3448,31 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
    * of the session; retrying every sentence against a provider that is down
    * would leave the interview stuttering into silence.
    */
+  /** One phrase of the microphone, cut at a pause by the browser, to text. */
+  if (req.method === "POST" && path === "/api/voice/phrase") {
+    if (!phraseSttChosen()) return json(res, 503, { error: "Phrase transcription is not configured." });
+    if (await limited(res, `speech:${identity.id}`, RULES.speech)) return;
+    const mime = String(req.headers["content-type"] ?? "").split(";")[0]!.trim();
+    if (!/^audio\/(webm|ogg|mp4)$/.test(mime)) return json(res, 415, { error: "Send the phrase as webm, ogg or mp4 audio." });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > MAX_PHRASE_BYTES) return json(res, 413, { error: "That phrase is too long." });
+      chunks.push(chunk as Buffer);
+    }
+    const language = findLanguage(url.searchParams.get("language")).stt.split("-")[0]!;
+    const practiceId = practiceIdOf(url.searchParams.get("practiceId"));
+    try {
+      const phrase = await transcribePhrase(Buffer.concat(chunks), mime, language);
+      recordPhraseTranscription(phrase.seconds, identity.id, practiceId);
+      return json(res, 200, { text: phrase.text });
+    } catch (error) {
+      console.error("[mockio] phrase transcription:", error instanceof Error ? error.message : error);
+      return json(res, 502, { error: "Could not transcribe that phrase." });
+    }
+  }
+
   if (req.method === "POST" && path === "/api/voice/speak") {
     if (!ttsConfigured() && !googleTtsConfigured() && !azureConfigured() && !kokoroConfigured()) {
       return json(res, 503, { error: "Speech is not configured." });

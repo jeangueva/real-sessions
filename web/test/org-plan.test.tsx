@@ -26,7 +26,7 @@ function stub(routes: Record<string, Handler>) {
 const PRICE = { baseCents: 5900, includedEmployees: 20, extraEmployeeCents: 250, minutesPerEmployee: 60, igvRate: 0.18, dueDay: 10 };
 const OVERDUE = {
   id: 7, orgCode: "ACME", month: "2026-11", activeEmployees: 9, minutes: 210, subtotalCents: 5900, igvCents: 1062, totalCents: 6962,
-  status: "open", dueAt: "2026-12-11T04:59:59.000Z", paidAt: null, reference: null, overdue: true,
+  status: "open", dueAt: "2026-12-11T04:59:59.000Z", paidAt: null, reference: null, creditCents: 0, overdue: true,
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -45,6 +45,7 @@ describe("the company plan", () => {
             { ownerId: "b", name: "Luis Ramírez", calls: 2, minutes: 8, near: false, over: false },
           ],
           statements: [OVERDUE],
+          pilot: null,
         },
       }),
       "/api/org/statements/7/checkout": () => ({ status: 201, body: { url: "https://mp.example/pay" } }),
@@ -80,12 +81,18 @@ describe("the operator's companies", () => {
       code: "ACME", name: "Cobranzas Andinas", createdAt: "2026-11-01T00:00:00Z", admins: ["jefa@acme.pe"], members: 12,
       month: { active: 9, minutes: 300, calls: 41, estimate: { activeEmployees: 9, subtotalCents: 5900, igvCents: 1062, totalCents: 6962 }, costUsd: 0.25 },
       statements,
+      pilot,
     });
+    let pilot: unknown = null;
     const sent = stub({
       "/api/ops/companies": (init) =>
         init?.method === "POST"
           ? { status: 201, body: { company: { code: "NEW", name: "Ventas Lima", adminEmail: "carla@ventas.pe" } } }
           : { body: { month: "2026-12", companies: [company()] } },
+      "/api/ops/companies/ACME/pilot": () => {
+        pilot = { startsAt: "2027-01-10T15:00:00Z", endsAt: "2027-02-09T15:00:00Z", active: true, employees: 0, maxEmployees: 30, statementId: 9, credited: false };
+        return { status: 201, body: { pilot } };
+      },
       "/api/ops/statements/7": () => {
         statements = [{ ...OVERDUE, status: "paid", reference: "BCP 0042", overdue: false }];
         return { body: { statement: statements[0] } };
@@ -98,6 +105,11 @@ describe("the operator's companies", () => {
     fireEvent.click(screen.getByRole("button", { name: "Marcar pagada" }));
     expect(await screen.findByText(/Pagada · BCP 0042/)).toBeInTheDocument();
     expect(sent.find((entry) => entry.path === "/api/ops/statements/7")!.body).toEqual({ status: "paid", reference: "BCP 0042" });
+
+    vi.stubGlobal("confirm", () => true);
+    fireEvent.click(screen.getByRole("button", { name: "Activar piloto" }));
+    expect(await screen.findByText(/Piloto activo/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activar piloto" })).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Empresa"), { target: { value: "Ventas Lima" } });
     fireEvent.change(screen.getByLabelText("Correo del administrador"), { target: { value: "carla@ventas.pe" } });

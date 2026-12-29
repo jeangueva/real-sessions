@@ -7,6 +7,7 @@
  *   GET  /api/ops/companies                    every company with this month's activity and bills
  *   POST /api/ops/companies                    { name, adminEmail, adminName? } → a new company
  *   POST /api/ops/statements/:id               { status: "paid" | "waived", reference }
+ *   POST /api/ops/companies/:code/pilot        starts the pilot and files its bill
  *
  * The /api/ops routes answer only to an operator: a verified account whose
  * address is in REALSESSIONS_OPERATORS, an allowlist outside the database for
@@ -19,7 +20,7 @@ import { normalizeEmail } from "./accounts.js";
 import type { InstitutionStore } from "./institutions.js";
 import type { OrgSeat } from "./org-access.js";
 import { can } from "./org-access.js";
-import { closeFinishedMonths, monthOf, monthSoFar, overdue, PRICE, type OrgBillingStore, type Statement } from "./org-billing.js";
+import { closeFinishedMonths, inPilot, monthOf, monthSoFar, overdue, PILOT, PRICE, type OrgBillingStore, type Statement } from "./org-billing.js";
 import { OrgError, requireCan } from "./org-routes-shared.js";
 import { usageStore } from "./usage.js";
 
@@ -49,6 +50,21 @@ export async function callsAllowed(billing: OrgBillingStore, org: { code: string
 
 function bill(statement: Statement, now: Date) {
   return { ...statement, overdue: overdue(statement, now) };
+}
+
+/** The pilot as the screens show it, or null when there is none. */
+async function pilotView(billing: OrgBillingStore, orgCode: string, now: Date) {
+  const pilot = await billing.pilot(orgCode);
+  if (!pilot) return null;
+  return {
+    startsAt: pilot.startsAt,
+    endsAt: pilot.endsAt,
+    active: inPilot(pilot, now),
+    employees: (await billing.pilotUsage(orgCode)).length,
+    maxEmployees: PILOT.maxEmployees,
+    statementId: pilot.statementId,
+    credited: pilot.creditedStatementId !== null,
+  };
 }
 
 export interface PlanRouteDeps {
@@ -84,6 +100,7 @@ export async function planRoute(req: IncomingMessage, res: ServerResponse, path:
       month: sofar.month,
       price: PRICE,
       people,
+      pilot: await pilotView(billing, code, now),
       ...(admin && {
         estimate: sofar.estimate,
         statements: statements.map((statement) => bill(statement, now)),
@@ -156,6 +173,7 @@ export async function opsRoute(req: IncomingMessage, res: ServerResponse, path: 
               costUsd: [...costs.values()].reduce((sum, cost) => sum + cost, 0),
             },
             statements: statements.map((statement) => bill(statement, now)),
+            pilot: await pilotView(billing, org.code, now),
           };
         }),
       );
@@ -180,6 +198,15 @@ export async function opsRoute(req: IncomingMessage, res: ServerResponse, path: 
       });
       await institutions.join(account.id, org.code, { role: "admin", email: input.adminEmail, displayName: input.adminName || null });
       return json(res, 201, { company: { code: org.code, name: org.name, adminEmail: input.adminEmail } });
+    }
+
+    const startPilot = req.method === "POST" ? /^\/api\/ops\/companies\/([A-Za-z0-9_-]{1,40})\/pilot$/.exec(path) : null;
+    if (startPilot) {
+      const org = await institutions.byCode(startPilot[1]!);
+      if (!org || org.kind !== "company") throw new OrgError(404, "Esa empresa no existe.");
+      if (await billing.pilot(org.code)) throw new OrgError(409, "Esa empresa ya tuvo su piloto.");
+      await billing.startPilot(org.code, now);
+      return json(res, 201, { pilot: await pilotView(billing, org.code, now) });
     }
 
     const settle = req.method === "POST" ? /^\/api\/ops\/statements\/(\d+)$/.exec(path) : null;

@@ -106,7 +106,7 @@ export interface Panel {
 }
 
 export class OrgApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly body: Record<string, unknown> = {}) {
     super(message);
   }
 }
@@ -117,13 +117,14 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     response = await fetch(path, {
       credentials: "same-origin",
       ...init,
-      headers: init.body ? { "Content-Type": "application/json", ...(init.headers ?? {}) } : init.headers,
+      // A file goes as multipart, with the boundary the browser writes itself.
+      headers: typeof init.body === "string" ? { "Content-Type": "application/json", ...(init.headers ?? {}) } : init.headers,
     });
   } catch {
     throw new OrgApiError("No hay conexión. Revisa tu internet e intenta de nuevo.", 0);
   }
   const payload = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) throw new OrgApiError(payload.error ?? `No se pudo completar (${response.status}).`, response.status);
+  if (!response.ok) throw new OrgApiError(payload.error ?? `No se pudo completar (${response.status}).`, response.status, payload as Record<string, unknown>);
   return payload;
 }
 
@@ -240,6 +241,12 @@ export const scenariosFromTemplate = (templateId: string, teamId: number | null)
   call<{ scenarios: OrgScenario[] }>("/api/org/scenarios/from-template", send("POST", { templateId, teamId }));
 export const draftFromScript = (text: string, language = "es") =>
   call<{ proposals: ScenarioDraft[] }>("/api/org/scenarios/draft", send("POST", { text, language }));
+/** A manual or script file read to text, each page marked "[p. N]". */
+export async function readManual(file: File): Promise<{ filename: string; pages: number; text: string; truncated: boolean }> {
+  const form = new FormData();
+  form.append("file", file);
+  return call("/api/org/manual", { method: "POST", body: form });
+}
 export const updateScenario = (id: number, change: Partial<ScenarioDraft> & { status?: OrgScenario["status"] }) =>
   call<{ scenario: OrgScenario }>(`/api/org/scenarios/${id}`, send("PATCH", change));
 
@@ -276,13 +283,25 @@ export interface Statement extends Amount {
   dueAt: string;
   paidAt: string | null;
   reference: string | null;
+  creditCents: number;
   overdue: boolean;
+}
+
+export interface PilotView {
+  startsAt: string;
+  endsAt: string;
+  active: boolean;
+  employees: number;
+  maxEmployees: number;
+  statementId: number;
+  credited: boolean;
 }
 
 export interface Plan {
   month: string;
   price: { baseCents: number; includedEmployees: number; extraEmployeeCents: number; minutesPerEmployee: number; igvRate: number; dueDay: number };
   people: { ownerId: string; name: string | null; calls: number; minutes: number; near: boolean; over: boolean }[];
+  pilot: PilotView | null;
   /** Only for the administrator. */
   estimate?: Amount;
   statements?: Statement[];
@@ -301,6 +320,7 @@ export interface OpsCompany {
   members: number;
   month: { active: number; minutes: number; calls: number; estimate: Amount; costUsd: number };
   statements: Statement[];
+  pilot: PilotView | null;
 }
 
 export const fetchOpsCompanies = () => call<{ month: string; companies: OpsCompany[] }>("/api/ops/companies");
@@ -308,6 +328,13 @@ export const createOpsCompany = (input: { name: string; adminEmail: string; admi
   call<{ company: { code: string; name: string; adminEmail: string } }>("/api/ops/companies", post(input));
 export const settleOpsStatement = (id: number, status: "paid" | "waived", reference: string) =>
   call<{ statement: Statement }>(`/api/ops/statements/${id}`, post({ status, reference }));
+
+export const startOpsPilot = (code: string) => call<{ pilot: PilotView }>(`/api/ops/companies/${encodeURIComponent(code)}/pilot`, post({}));
+
+/** A bill's name: its month, or the pilot. */
+export function statementName(statement: Pick<Statement, "month">): string {
+  return statement.month === "piloto" ? "Piloto de 30 días" : monthName(statement.month);
+}
 
 /** "S/69.62" from céntimos. */
 export function soles(cents: number): string {
@@ -320,3 +347,17 @@ export function monthName(month: string): string {
   const name = new Date(Date.UTC(year, index - 1, 15)).toLocaleDateString("es-PE", { month: "long", year: "numeric", timeZone: "UTC" });
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
+
+export interface CompanySignupForm {
+  name: string;
+  email: string;
+  phone: string;
+  company: string;
+  line: string;
+  size: string;
+}
+
+export const requestSignupCode = (form: CompanySignupForm) => call<{ sent: boolean }>("/api/empresas/signup/code", post(form));
+export const verifySignupCode = (email: string, code: string) =>
+  call<{ company: { code: string; name: string } }>("/api/empresas/signup/verify", post({ email, code }));
+export const requestCompanyAccess = (name: string, email: string) => call<{ sent: boolean }>("/api/empresas/signup/access", post({ name, email }));

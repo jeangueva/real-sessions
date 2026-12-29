@@ -7,6 +7,8 @@ import {
   OrgApiError,
   settleOpsStatement,
   soles,
+  startOpsPilot,
+  statementName,
   type OpsCompany,
   type Statement,
 } from "@/lib/org-api";
@@ -118,12 +120,33 @@ export function OpsCompanies() {
                 ))}
               </dl>
               <p className="mt-1 text-xs text-cream-faint">{monthName(data.month)}, hasta hoy</p>
+              {company.pilot ? (
+                <p className="mt-3 text-sm text-cream-dim">
+                  Piloto {company.pilot.active ? "activo" : "terminado"} hasta el{" "}
+                  {new Date(company.pilot.endsAt).toLocaleDateString("es-PE", { day: "numeric", month: "short", timeZone: "America/Lima" })} · {company.pilot.employees} de{" "}
+                  {company.pilot.maxEmployees} agentes{company.pilot.credited ? " · ya descontado" : ""}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className="focus-ring mt-3 rounded-full text-sm font-semibold text-accent-text"
+                  onClick={() => {
+                    if (!window.confirm(`¿Activar el piloto de ${company.name}? Son S/199 + IGV por 30 días y hasta 30 agentes, desde hoy.`)) return;
+                    startOpsPilot(company.code)
+                      .then(() => load())
+                      .catch((caught) => setError(caught instanceof OrgApiError ? caught.message : "No se pudo activar el piloto."));
+                  }}
+                >
+                  Activar piloto
+                </button>
+              )}
               {company.statements.length > 0 && (
                 <ul className="mt-4 divide-y divide-[color:var(--line)] border-t border-[color:var(--line)]">
                   {company.statements.map((statement) => (
                     <li key={statement.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                       <span className="text-cream-bright">
-                        {monthName(statement.month)} · {statement.activeEmployees} activos · {soles(statement.totalCents)}
+                        {statementName(statement)}
+                        {statement.month === "piloto" ? "" : ` · ${statement.activeEmployees} activos`} · {soles(statement.totalCents)}
                       </span>
                       {statement.status === "open" ? (
                         <span className="flex items-center gap-3">
