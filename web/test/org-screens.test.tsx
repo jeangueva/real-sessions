@@ -54,6 +54,8 @@ describe("a practice result", () => {
       "/api/org/practices/7": {
         practice: {
           id: 7, scenarioId: 1, ownerId: "u1", score: 67, ready: false, wordsPerMinute: 150, createdAt: "2027-01-10T15:00:00Z",
+          progress: { first: 33, last: 67, repeated: 1 },
+          next: { assignmentId: 4, title: "Promesa de pago", kind: "repeat", focus: { item: "Cierra con fecha", kind: "missed" } },
           transcript: [{ role: "assistant", text: "¿Aló?" }, { role: "user", text: "Buenos días, le habla Lucía." }],
           evaluation: {
             score: 67, ready: false, wordsPerMinute: 150, pace: "good", tone: [], summary: "Buen saludo.",
@@ -72,6 +74,9 @@ describe("a practice result", () => {
     expect(screen.getByText("Dijiste: “le habla Lucía”")).toBeInTheDocument();
     expect(screen.getByLabelText("Faltó")).toBeInTheDocument();
     expect(screen.getByText(/buen ritmo/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu primer intento en esta llamada: 33/)).toBeInTheDocument();
+    expect(screen.getByText("Esta vez no te olvides de: Cierra con fecha")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Repetir esta llamada" })).toHaveAttribute("href", "/app/empresa/llamada/4");
   });
 });
 
@@ -80,7 +85,12 @@ describe("the manager's panel", () => {
     stubApi({
       "/api/org/panel": {
         days: 30,
-        teams: [{ id: 1, name: "Mañana" }],
+        teams: [
+          { id: 1, name: "Mañana", progress: { first: 50, last: 74, repeated: 2 } },
+          { id: 2, name: "Tarde", progress: null },
+        ],
+        progress: { first: 50, last: 74, repeated: 2 },
+        focus: { scenarioId: 1, scenario: "Promesa de pago", item: "Valida la identidad", kind: "missed", people: ["u1"], of: 2, example: "me da su DNI por favor" },
         participation: { employees: 3, practised: 2, practices: 5, ready: 1 },
         people: [
           { studentId: "u1", name: "Ana Quispe", teamId: 1, practices: 3, lastAt: null, averageScore: 82, assigned: 2, readyOn: 2, ready: true },
@@ -95,6 +105,9 @@ describe("the manager's panel", () => {
     expect(await screen.findByText("2 de 3")).toBeInTheDocument();
     expect(screen.getByText("Faltó: Cierra con fecha")).toBeInTheDocument();
     expect(screen.getByText("4 de 5")).toBeInTheDocument();
+    expect(screen.getByText("+24 puntos")).toBeInTheDocument();
+    expect(screen.getByText("Falta: Valida la identidad")).toBeInTheDocument();
+    expect(screen.getByText(/1 de 2 en «Promesa de pago»: Ana Quispe/)).toBeInTheDocument();
     expect(screen.getByText("Listo")).toBeInTheDocument();
     expect(screen.getByText("Sin practicar")).toBeInTheDocument();
     // What Mockio pays for a practice is not the customer's business.

@@ -119,6 +119,10 @@ describe("a company practice, end to end", () => {
     // Finishing twice keeps one result.
     expect((await api.call("/api/org/practice/finish", post({ token: answered.token }))).status).toBe(200);
     expect(((await api.json("/api/org/my/practices")) as { practices: unknown[] }).practices).toHaveLength(1);
+    // Their result says what to repeat; a first attempt has nothing to compare with.
+    const own = (await api.json(`/api/org/practices/${practice.id}`)) as { practice: { progress: unknown; next: unknown } };
+    expect(own.practice.progress).toBeNull();
+    expect(own.practice.next).toEqual({ assignmentId: assignment.id, title: "Promesa de pago", kind: "repeat", focus: { item: "Cierra con fecha", kind: "missed" } });
 
     // The employee cannot open the panel.
     expect((await api.call("/api/org/panel")).status).toBe(403);
@@ -134,11 +138,14 @@ describe("a company practice, end to end", () => {
     };
     expect(panel.participation).toMatchObject({ employees: 1, practised: 1, ready: 0 });
     expect(panel.commonFailures.map((f) => f.item)).toEqual(["Cierra con fecha"]);
+    expect(panel).toMatchObject({ progress: null, focus: { item: "Cierra con fecha", people: [employee], of: 1 } });
     // Three model calls on the stub, a tenth of a cent each.
     expect(panel.cost.totalUsd).toBeCloseTo(0.003, 4);
     const detail = (await api.json(`/api/org/practices/${practice.id}`)) as { practice: { transcript: unknown[]; costUsd: number } };
     expect(detail.practice.transcript.length).toBeGreaterThan(1);
     expect(detail.practice.costUsd).toBeCloseTo(0.003, 4);
+    // What to practise next is for whoever practised, not for their manager.
+    expect(detail.practice).toMatchObject({ next: null });
   });
 
   it("keeps a manager of another team out of the result, and holds the attempt limit", async () => {

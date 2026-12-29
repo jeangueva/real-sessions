@@ -47,7 +47,8 @@ describe("/empresas/demo", () => {
     at("/empresas/demo");
     expect(screen.getByText("Puntaje promedio").nextSibling).toHaveTextContent(/\d+/);
     expect(screen.getAllByText("María Fernández").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Repite el monto y la fecha del compromiso/)).toBeInTheDocument();
+    expect(screen.getByText(/^Falta: Repite el monto y la fecha del compromiso/)).toBeInTheDocument();
+    expect(screen.getByText("+21 puntos")).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("link", { name: /Ana Quispe/ })[0]!);
     await waitFor(() => expect(screen.getByText("Volver al panel")).toBeInTheDocument());

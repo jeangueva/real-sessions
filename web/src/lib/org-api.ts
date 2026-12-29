@@ -61,6 +61,20 @@ export interface ItemResult {
   note: string | null;
 }
 
+/** Average first attempt against average latest one, at calls practised more than once. */
+export interface Progress {
+  first: number;
+  last: number;
+  repeated: number;
+}
+
+export interface NextPractice {
+  assignmentId: number;
+  title: string;
+  kind: "repeat" | "other";
+  focus: { item: string; kind: "missed" | "said" } | null;
+}
+
 export interface PracticeResult {
   id: number;
   scenarioId: number;
@@ -83,11 +97,26 @@ export interface PracticeResult {
   transcript: CallTurn[];
   createdAt: string;
   costUsd?: number;
+  /** Since the first attempt at this call; null when this was the first. */
+  progress?: Progress | null;
+  /** Only for the person who practised, while something is left to practise. */
+  next?: NextPractice | null;
 }
 
 export interface Panel {
   days: number;
-  teams: { id: number; name: string }[];
+  teams: { id: number; name: string; progress?: Progress | null }[];
+  progress?: Progress | null;
+  /** What to work on this week, from everyone's latest attempts. */
+  focus?: {
+    scenarioId: number;
+    scenario: string;
+    item: string;
+    kind: "missed" | "said";
+    people: string[];
+    of: number;
+    example: string | null;
+  } | null;
   participation: { employees: number; practised: number; practices: number; ready: number };
   people: {
     studentId: string;
@@ -99,6 +128,7 @@ export interface Panel {
     assigned: number;
     readyOn: number;
     ready: boolean;
+    progress?: Progress | null;
   }[];
   commonFailures: { scenarioId: number; scenario: string; item: string; kind: "missed" | "said"; count: number; of: number }[];
   recent: { id: number; ownerId: string; scenario: string | null; score: number; ready: boolean; wordsPerMinute: number | null; createdAt: string; costUsd: number }[];

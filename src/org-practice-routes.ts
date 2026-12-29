@@ -6,8 +6,8 @@
  *   POST /api/org/practice/answer  { token, answer }
  *   POST /api/org/practice/finish  { token, spokenSeconds? }   → checklist result
  *   GET  /api/org/my/practices     the employee's own results
- *   GET  /api/org/practices/:id    one result: its owner, or whoever manages the team
- *   GET  /api/org/panel?days=30    participation, who is ready, common failures, cost
+ *   GET  /api/org/practices/:id    one result, and for its owner what to practise next
+ *   GET  /api/org/panel?days=30    participation, who is ready, progress, the week's focus, cost
  *
  * By default the manager reads transcript and score; there is no audio to
  * hear, because none is ever stored.
@@ -18,6 +18,7 @@ import { z } from "zod";
 import type { InstitutionMember } from "./institutions.js";
 import { can, visibleTeams, type OrgSeat } from "./org-access.js";
 import type { OrgPracticeStore, Practice } from "./org-practice.js";
+import { focusOf, nextPractice, progressOf, sinceFirst } from "./org-progress.js";
 import type { Assignment, OrgScenario, OrgStore } from "./org.js";
 import type { InstitutionStore } from "./institutions.js";
 import type { ModelProvider } from "./providers/index.js";
@@ -91,6 +92,18 @@ async function assignmentFor(deps: PracticeRouteDeps, id: number): Promise<{ ass
   const scenario = await orgs.scenario(seat.org.code, assignment.scenarioId);
   if (!scenario || scenario.status !== "approved") throw new OrgError(409, "Esa práctica se está editando. Vuelve a intentar más tarde.");
   return { assignment, scenario };
+}
+
+/** The calls assigned to the caller's team, with their scenarios. */
+async function assignedTo(deps: PracticeRouteDeps) {
+  const { seat, orgs } = deps;
+  if (!seat.member.teamId) return [];
+  const rows = [];
+  for (const assignment of await orgs.assignments(seat.org.code, seat.member.teamId)) {
+    const scenario = await orgs.scenario(seat.org.code, assignment.scenarioId);
+    if (scenario) rows.push({ assignment, scenario });
+  }
+  return rows;
 }
 
 export async function practiceRoute(req: IncomingMessage, res: ServerResponse, path: string, deps: PracticeRouteDeps): Promise<boolean> {
@@ -213,7 +226,11 @@ export async function practiceRoute(req: IncomingMessage, res: ServerResponse, p
     const cost = can(seat.member, "panel.view", practice.teamId)
       ? (await usageStore().costs?.([practice.practiceId]))?.get(practice.practiceId) ?? 0
       : undefined;
-    json(res, 200, { practice: result(practice, cost) });
+    const attempts = await practices.list(code, { ownerId: practice.ownerId });
+    const progress = sinceFirst(practice, attempts.filter((row) => row.scenarioId === practice.scenarioId));
+    // Only the person who practised is told what to practise next.
+    const next = practice.ownerId === owner ? nextPractice(practice.scenarioId, attempts, await assignedTo(deps)) : null;
+    json(res, 200, { practice: { ...result(practice, cost), progress, next } });
     return true;
   }
 
@@ -262,8 +279,14 @@ async function panel(deps: PracticeRouteDeps, since: string, days: number) {
       readyOn: assigned.filter((id) => readyOn.has(id)).length,
       // Ready to serve: every assigned call passed at least once.
       ready: assigned.length > 0 && assigned.every((id) => readyOn.has(id)),
+      progress: progressOf(theirs),
     };
   });
+
+  // Only people still on the team: a manager cannot coach someone who left.
+  const current = rows.filter((row) => people.some((person) => person.studentId === row.ownerId));
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const titles = new Map([...scenarios.values()].map((scenario) => [scenario.id, scenario.title]));
 
   // What goes wrong most, across everyone's calls.
   const failures = new Map<string, { scenarioId: number; scenario: string; item: string; kind: "missed" | "said"; count: number; of: number }>();
@@ -291,7 +314,12 @@ async function panel(deps: PracticeRouteDeps, since: string, days: number) {
 
   return {
     days,
-    teams: teams.filter((team) => teamIds.includes(team.id)).map((team) => ({ id: team.id, name: team.name })),
+    teams: teams.filter((team) => teamIds.includes(team.id)).map((team) => ({
+      id: team.id, name: team.name,
+      progress: progressOf(current.filter((row) => row.teamId === team.id)),
+    })),
+    progress: progressOf(current),
+    focus: focusOf(current.filter((row) => row.createdAt >= weekAgo), titles),
     participation: {
       employees: people.length,
       practised: people.filter((person) => person.practices > 0).length,
