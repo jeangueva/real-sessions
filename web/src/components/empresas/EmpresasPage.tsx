@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, Headphones, MessageSquareWarning, PhoneCall, PhoneOutgoing, X } from "lucide-react";
 import { Action, ContentColumn, FadeRise, Lede, ScreenFrame, SectionTitle } from "@/design-system";
+import { GuidedDemo } from "./GuidedDemo";
 import { LandingNav } from "../LandingNav";
 import { SiteFooter } from "../SiteFooter";
 import { scrollToSection } from "@/lib/scroll-to-section";
@@ -60,7 +61,7 @@ export function EmpresasPage() {
         links={[
           { label: "Cómo funciona", href: "#como" },
           { label: "Precio", href: "#precio" },
-          { label: "Demo", href: "/empresas/demo" },
+          { label: "Demo", href: "#demo" },
         ]}
         cta={{ label: "Pedir un piloto", to: "/empresas#contacto" }}
       />
@@ -84,10 +85,10 @@ export function EmpresasPage() {
               <Link to="/empresas/registro" className="focus-ring inline-flex items-center rounded-full text-base font-semibold text-cream-bright underline underline-offset-4">
                 Crear la cuenta sin tarjeta
               </Link>
-              <Link to="/empresas/demo" className="focus-ring group inline-flex items-center gap-1 rounded-full text-base font-semibold text-accent-text">
-                Ver la demo del panel
+              <a href="#demo" onClick={jump("#demo")} className="focus-ring group inline-flex items-center gap-1 rounded-full text-base font-semibold text-accent-text">
+                Probar una llamada
                 <ArrowRight aria-hidden className="h-4 w-4 transition-transform duration-200 ease-press group-hover:translate-x-0.5" />
-              </Link>
+              </a>
             </div>
           </FadeRise>
           <FadeRise delay={0.08}>
@@ -105,6 +106,19 @@ export function EmpresasPage() {
               <p className="mt-2 text-pretty text-base text-cream-dim">{body}</p>
             </FadeRise>
           ))}
+        </ContentColumn>
+      </section>
+
+      <section id="demo" className="scroll-mt-16 border-b border-[color:var(--line)] bg-surface-deep py-20 md:py-24">
+        <ContentColumn className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-20">
+          <FadeRise>
+            <SectionTitle>Prueba una llamada</SectionTitle>
+            <Lede className="mt-5 max-w-md">Elige qué responde el agente y mira cómo cambia su nota, su consejo y lo que practica después.</Lede>
+            <p className="mt-4 text-sm text-cream-dim">Ejemplo con personas y datos inventados.</p>
+          </FadeRise>
+          <FadeRise delay={0.08}>
+            <GuidedDemo />
+          </FadeRise>
         </ContentColumn>
       </section>
 
@@ -129,14 +143,14 @@ export function EmpresasPage() {
         <ContentColumn className="grid gap-10 py-20 md:grid-cols-2 md:py-24">
           <FadeRise>
             <h2 className="text-balance text-[clamp(2rem,4.5vw,3.5rem)] font-semibold leading-[1.04] tracking-[-0.04em]">
-              Las llamadas de tus clientes no salen de tu empresa.
+              No guardamos el audio de tus llamadas.
             </h2>
           </FadeRise>
           <FadeRise delay={0.08}>
             <ul className="divide-y divide-surface-base/15 border-y border-surface-base/15">
               {[
-                "No guardamos el audio: el jefe ve la transcripción y el puntaje.",
-                "Configuramos a los proveedores de IA para que no entrenen con tus llamadas.",
+                "El jefe ve la transcripción y el puntaje. Nadie escucha una grabación, porque no existe.",
+                "Los clientes de la práctica son simulados: no necesitas datos de tus clientes reales.",
                 "Cada agente sabe, antes de empezar, qué ve su jefe.",
               ].map((item) => (
                 <li key={item} className="flex items-start gap-4 py-5 text-lg font-semibold tracking-[-0.01em]">

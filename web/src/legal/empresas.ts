@@ -70,7 +70,7 @@ export function companyTerms(): LegalDocument {
       {
         heading: "Confidencialidad y datos",
         body: [
-          "El guion, el manual y los escenarios de la empresa son confidenciales. Se guardan separados de los de otras empresas, solo los ve la empresa y no se usan para entrenar modelos de inteligencia artificial, ni por Mockio ni por sus proveedores, que están configurados para no hacerlo.",
+          "El guion, el manual y los escenarios de la empresa son confidenciales. Se guardan separados de los de otras empresas, que no pueden verlos, y Mockio no los usa para entrenar modelos de inteligencia artificial. Para que las prácticas funcionen, su contenido se envía a los proveedores que nombra el aviso de privacidad para empleados, que lo tratan según sus propias condiciones.",
           "Mockio no guarda el audio de las prácticas. Guarda la transcripción, el puntaje y el resultado de la lista de control.",
           "Respecto de los datos de sus empleados, la empresa decide para qué se usan y Mockio los trata por su encargo, según el aviso de privacidad para empleados, que es parte de estos términos.",
           "Si Mockio detecta un incidente de seguridad que afecte datos de la empresa, se lo avisa en un plazo de 48 horas desde que lo conoce.",
