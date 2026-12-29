@@ -40,6 +40,40 @@ describe("/empresas", () => {
   });
 });
 
+describe("the guided call on /empresas", () => {
+  function walk(reply: RegExp) {
+    at("/empresas");
+    const demo = within(document.getElementById("demo")!);
+    // Nothing is scored before the visitor answers.
+    expect(demo.getByRole("button", { name: /Nota/ })).toBeDisabled();
+    fireEvent.click(demo.getByRole("button", { name: reply }));
+    fireEvent.click(demo.getByRole("button", { name: /Ver la nota/ }));
+    return demo;
+  }
+  const next = (demo: ReturnType<typeof walk>, name: RegExp) => fireEvent.click(demo.getByRole("button", { name }));
+
+  it("scores the reply that forgets to confirm, and sends the agent back to that step", () => {
+    const demo = walk(/le registro el pago/);
+    expect(demo.getByLabelText("Puntaje 67 de 100")).toBeInTheDocument();
+    next(demo, /Ver el consejo/);
+    expect(demo.getByText("Qué corregir")).toHaveFocus();
+    expect(demo.getByText(/^Faltó: Repite el monto/)).toBeInTheDocument();
+    next(demo, /Ver el avance/);
+    expect(demo.getByText("50 → 67")).toBeInTheDocument();
+    next(demo, /Ver qué sigue/);
+    expect(demo.getByText(/no te olvides de: Repite el monto/)).toBeInTheDocument();
+    next(demo, /Probar otra respuesta/);
+    expect(demo.getByText("¿Qué le responderías a Rosa?")).toBeInTheDocument();
+  });
+
+  it("scores the better reply higher and moves the advice to what is still missing", () => {
+    const demo = walk(/Entonces quedamos en 300/);
+    expect(demo.getByLabelText("Puntaje 83 de 100")).toBeInTheDocument();
+    next(demo, /Ver el consejo/);
+    expect(demo.getByText("Faltó: Cierra la fecha del saldo restante")).toBeInTheDocument();
+  });
+});
+
 describe("/empresas/demo", () => {
   it("shows a full panel without calling the API, and opens a result from it", async () => {
     const fetch = vi.fn();
