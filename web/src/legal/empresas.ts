@@ -130,7 +130,7 @@ export function employeePrivacy(): LegalDocument {
         body: [
           "Para funcionar, Mockio usa estos proveedores, con servidores fuera del Perú, principalmente en Estados Unidos. Cada uno recibe solo lo que necesita para su parte:",
           [
-            "Groq — hace hablar al cliente simulado, califica la práctica y transcribe tu voz. Recibe el texto de la llamada y el audio de tu micrófono mientras hablas. Según sus propias condiciones publicadas, no guarda esto por defecto, y puede conservarlo hasta 30 días para resolver una falla o investigar un abuso.",
+            "Groq — hace hablar al cliente simulado, califica la práctica y transcribe tu voz. Recibe el texto de la llamada y el audio de tu micrófono mientras hablas. Tenemos activada su opción de retención cero, así que, según sus condiciones publicadas, no guarda este contenido después de responder.",
             "DeepInfra — lee en voz alta al cliente simulado. Recibe solo el texto que dice el cliente, nunca tu voz.",
             "Tu navegador — se encarga de la voz si los servicios anteriores no están disponibles. En Chrome, eso significa que Google recibe el audio de tu micrófono.",
             "Railway — aloja el servidor y la base de datos donde se guardan tus prácticas.",
