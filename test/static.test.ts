@@ -115,6 +115,8 @@ describe("serving a file over the wire", () => {
     root = await mkdtemp(path.join(tmpdir(), "static-"));
     await writeFile(path.join(root, "index.html"), "<!doctype html>");
     await writeFile(path.join(root, "clip.mp4"), BODY);
+    await writeFile(path.join(root, "robots.txt"), "User-agent: *");
+    await writeFile(path.join(root, "sitemap.xml"), "<urlset/>");
   });
   afterAll(async () => {
     await rm(root, { recursive: true, force: true });
@@ -169,6 +171,15 @@ describe("serving a file over the wire", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["Accept-Ranges"]).toBe("bytes");
     expect(res.headers["Content-Length"]).toBe("100");
+  });
+
+  it("sends a crawler's files as text it will read, not as a download", async () => {
+    const site = await createStaticSite(root);
+    for (const [file, type] of [["/robots.txt", "text/plain"], ["/sitemap.xml", "application/xml"]] as const) {
+      const res = recorder();
+      await site!.serve(file, res as never, { headOnly: true });
+      expect(res.headers["Content-Type"], file).toContain(type);
+    }
   });
 
   it("answers a range with 206 and only those bytes", async () => {

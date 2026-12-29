@@ -2,14 +2,17 @@
 
 Lo que hay que configurar y comprobar para que Mockio funcione con usuarios
 reales. Mockio es 100% gratuito: no vende planes ni packs, y el apoyo es
-voluntario, por Ko-fi. Todo se configura en **Render → servicio `real-sessions` →
-Environment**; los detalles técnicos están en [DEPLOY.md](DEPLOY.md).
+voluntario, por Ko-fi. Todo se configura en **Railway → proyecto
+`diligent-vitality` → servicio `real-sessions` → Variables**. Qué hace cada
+variable está en [DEPLOY.md](DEPLOY.md); sus pasos para crear el servicio en
+Render no aplican aquí.
 
-Después de cada cambio de variables, Render vuelve a desplegar. En **Logs**,
-la línea de arranque dice qué quedó activo:
+Después de cambiar variables, Railway te pide aplicar los cambios (*Deploy*) y
+vuelve a desplegar. En **Deployments → el último → Deploy Logs**, la línea de
+arranque dice qué quedó activo:
 
 ```
-Mockio API on http://localhost:10000 (sessions: redis, progress: postgres,
+Mockio API on http://localhost:8787 (sessions: redis, progress: postgres,
 rate limits: redis, email: resend, voice: deepgram, web: served)
 ```
 
@@ -31,19 +34,25 @@ Sin esto, el producto no funciona.
   al final (por ejemplo `https://getmockio.com`).
   - De aquí salen los enlaces de los correos, los informes compartidos y
     las invitaciones a la sustentación grupal.
-  - Comprobar: el arranque deja de avisar sobre `localhost`.
+  - Va en los dos servicios, `real-sessions` y `mockio-admin`: sin ella, los
+    correos que envía ese servicio enlazan a `localhost`.
+  - Comprobar: el arranque de cada uno no avisa que falta.
 - [ ] **`RESEND_API_KEY`** y **`EMAIL_FROM`** — los correos de cuenta.
   - Dónde: [resend.com](https://resend.com) → Domains: agrega tu dominio y
     copia los registros DNS hasta que diga *Verified*. Luego API Keys.
   - `EMAIL_FROM` debe ser de ese dominio, por ejemplo
     `Mockio <hola@getmockio.com>`.
+  - El dominio debe tener **un solo** registro SPF. Si hay dos TXT que
+    empiezan con `v=spf1`, los dos quedan sin efecto y los correos pueden caer
+    en spam. En Namecheap → Advanced DNS, déjalos en uno, con host `@`:
+    `v=spf1 include:send.getmockio.com include:spf.efwd.registrar-servers.com ~all`
   - Comprobar: al crear una cuenta llega el correo de verificación (revisa
     también spam).
 - [ ] **`REALSESSIONS_LIFECYCLE_EMAIL=1`** — los correos programados: la
   cuenta regresiva a la fecha de sustentación, el calentamiento del día D y
   el recordatorio por inactividad.
-  - Viene en `render.yaml`. Si ya creaste el servicio, agrégala a mano en
-    Environment: sin ella esos correos nunca salen.
+  - Agrégala a mano en Variables: sin ella esos correos nunca salen. Desde
+    ese momento les llegan a usuarios reales.
   - Ponla solo en `real-sessions`, nunca en tu `.env` local: tu laptop
     apunta a la misma base y le escribiría a clientes reales.
   - Comprobar: con una fecha de sustentación guardada, a las 07:00 (hora de
@@ -67,6 +76,11 @@ Sin esto, el producto no funciona.
   `web/src/legal/content.ts`, `OPERATOR.entity` todavía dice "Mockio".
   Debe ser el nombre legal (empresa o persona natural), idealmente con
   RUC.
+
+- [x] **Dominio** — `getmockio.com` y `www.getmockio.com` abren con su propio
+  certificado.
+  - Dónde: Railway → servicio → Settings → Networking → Custom Domain. Cada
+    uno necesita en Namecheap los registros que Railway indica.
 
 ## 2. Recomendable
 
