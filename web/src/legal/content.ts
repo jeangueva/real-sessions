@@ -85,7 +85,7 @@ export function isDraft(): boolean {
 }
 
 /** Last substantive change. Update it when the text changes, not on deploy. */
-export const UPDATED = "2026-12-15";
+export const UPDATED = "2026-12-29";
 
 export interface LegalSection {
   heading: string;
@@ -159,13 +159,13 @@ const PRIVACY: Record<Locale, LegalDocument> = {
         body: [
           "Running an interview means sending your words to other companies. These are all of them, and what each one receives:",
           [
-            "Render — hosting and the database. Everything above is stored on their infrastructure, in the United States.",
-            "OpenRouter — routes your interview to the language model that answers. It receives the interview prompt and the conversation, which includes your answers and your CV brief.",
-            "Deepgram — speech. It receives your microphone audio to transcribe, and the interviewer's text to speak aloud.",
-            "Your browser — speech, when Deepgram is not in use. The browser's own speech recognition then handles your microphone, which in Chrome means Google receives the audio, and some of the voices that read the interviewer aloud are Google's too. Firefox cannot do this at all, and typing always works instead.",
+            "Railway — hosting and the database. Everything above is stored on their infrastructure, in the United States.",
+            "Groq — the language models that run your sessions and write your feedback, and the transcription of your voice. It receives what each of those needs: the instructions for the session and the conversation, with your answers and your CV brief; the text of your thesis and slides, if you upload them; and your microphone audio while you speak. By its own published terms it does not keep this by default, and may keep it for up to 30 days to fix a failure or investigate abuse.",
+            "OpenRouter — reading images. If you turn on your camera, or upload a photo or a scanned document, those images are sent through it to the Google model that reads them.",
+            "DeepInfra — the spoken voice of the interviewer and the jury. It receives the text to be read aloud, never your voice.",
+            "Your browser — speech, when the two services above are not available or do not cover your language. The browser's own speech recognition then handles your microphone, which in Chrome means Google receives the audio, and some of the voices that read the interviewer aloud are Google's too. Not every browser can do this, and typing always works instead.",
             "Resend — email delivery. It receives your address and the contents of account emails.",
             "PostHog — product analytics, on servers in the United States. It receives which screens are opened, a handful of events we name ourselves (an account was created, an interview or rehearsal was started and finished), and heatmaps: where on a page people click and how far they scroll, as positions, never the text under them. When you are signed in these are tied to an internal account number, never your email. It never receives your answers, your transcript, your CV or your thesis, there is no session recording, and no cookie is set — the anonymous identifier is discarded when you close the tab. To opt out, turn on \"Do Not Track\" in your browser: PostHog then receives nothing.",
-            "Google Cloud — speech in Brazilian Portuguese. When a rehearsal is in Portuguese, the jury's lines are sent to Google to be read aloud. It receives that text only, never your voice or your thesis.",
             "Ko-fi and PayPal — voluntary support. If you choose to support Mockio, you pay on our Ko-fi page (ko-fi.com/mockio), and PayPal processes the payment, each under its own privacy policy. Your card and payment details go to them, never to us. Ko-fi shows us what it shows any creator: the name and message you leave there and your email address. We do not link a contribution to your Mockio account and do not use that email for marketing.",
             "Mercado Pago and Paddle — only for subscriptions bought before Mockio became free. They keep handling the renewals and cancellations of those subscriptions and tell us only their status. Nothing new is charged through them.",
           ],
@@ -269,13 +269,13 @@ const PRIVACY: Record<Locale, LegalDocument> = {
         body: [
           "Correr una entrevista significa mandar tus palabras a otras empresas. Estas son todas, y qué recibe cada una:",
           [
-            "Render — hosting y base de datos. Todo lo anterior se guarda en su infraestructura, en Estados Unidos.",
-            "OpenRouter — enruta tu entrevista al modelo de lenguaje que responde. Recibe el prompt y la conversación, que incluye tus respuestas y el resumen de tu CV.",
-            "Deepgram — voz. Recibe el audio de tu micrófono para transcribirlo, y el texto del entrevistador para decirlo en voz alta.",
-            "Tu navegador — voz, cuando no se usa Deepgram. En ese caso el reconocimiento de voz del propio navegador procesa tu micrófono: en Chrome eso significa que Google recibe el audio, y algunas de las voces que leen al entrevistador también son de Google. Firefox no puede hacerlo, y escribir siempre funciona.",
+            "Railway — hosting y base de datos. Todo lo anterior se guarda en su infraestructura, en Estados Unidos.",
+            "Groq — los modelos de lenguaje que conducen tus sesiones y escriben tus informes, y la transcripción de tu voz. Recibe lo que cada cosa necesita: las instrucciones de la sesión y la conversación, con tus respuestas y el resumen de tu CV; el texto de tu tesis y de tus diapositivas, si las subes; y el audio de tu micrófono mientras hablas. Según sus propias condiciones publicadas, no guarda esto por defecto, y puede conservarlo hasta 30 días para resolver una falla o investigar un abuso.",
+            "OpenRouter — lectura de imágenes. Si enciendes la cámara, o subes una foto o un documento escaneado, esas imágenes se envían a través de él al modelo de Google que las lee.",
+            "DeepInfra — la voz del entrevistador y del jurado. Recibe el texto que se lee en voz alta, nunca tu voz.",
+            "Tu navegador — voz, cuando los servicios anteriores no están disponibles o no cubren tu idioma. En ese caso el reconocimiento de voz del propio navegador procesa tu micrófono: en Chrome eso significa que Google recibe el audio, y algunas de las voces que leen al entrevistador también son de Google. No todos los navegadores pueden hacerlo, y escribir siempre funciona.",
             "Resend — envío de correo. Recibe tu dirección y el contenido de los mails de cuenta.",
             "PostHog — analítica de producto, en servidores de Estados Unidos. Recibe qué pantallas se abren, un puñado de eventos que nombramos nosotros (se creó una cuenta, se empezó y terminó una entrevista o un ensayo) y mapas de calor: en qué parte de la página se hace clic y hasta dónde se baja, como posiciones, nunca el texto que hay debajo. Si iniciaste sesión, esto se asocia a un número interno de cuenta, nunca a tu correo. Nunca recibe tus respuestas, tu transcripción, tu CV ni tu tesis, no graba la sesión y no deja ninguna cookie: el identificador anónimo se descarta al cerrar la pestaña. Para excluirte, activa \"No rastrear\" (Do Not Track) en tu navegador: PostHog entonces no recibe nada.",
-            "Google Cloud — voz en portugués de Brasil. Cuando un ensayo es en portugués, las frases del jurado se envían a Google para leerlas en voz alta. Recibe solo ese texto, nunca tu voz ni tu tesis.",
             "Ko-fi y PayPal — apoyo voluntario. Si decides apoyar a Mockio, pagas en nuestra página de Ko-fi (ko-fi.com/mockio) y PayPal procesa el pago, cada uno según su propia política de privacidad. Tu tarjeta y tus datos de pago van a ellos, nunca a nosotros. Ko-fi nos muestra lo mismo que a cualquier creador: el nombre y el mensaje que dejes allí y tu correo. No vinculamos un aporte con tu cuenta de Mockio ni usamos ese correo para publicidad.",
             "Mercado Pago y Paddle — solo para las suscripciones compradas antes de que Mockio fuera gratuito. Siguen gestionando las renovaciones y cancelaciones de esas suscripciones y a nosotros solo nos informan su estado. Ya no se cobra nada nuevo a través de ellos.",
           ],
@@ -379,13 +379,13 @@ const PRIVACY: Record<Locale, LegalDocument> = {
         body: [
           "Conduzir uma entrevista significa enviar suas palavras a outras empresas. Estas são todas, e o que cada uma recebe:",
           [
-            "Render — hospedagem e banco de dados. Tudo acima é guardado na infraestrutura deles, nos Estados Unidos.",
-            "OpenRouter — encaminha sua entrevista ao modelo de linguagem que responde. Recebe o prompt e a conversa, que inclui suas respostas e o resumo do seu CV.",
-            "Deepgram — voz. Recebe o áudio do seu microfone para transcrever, e o texto do entrevistador para falar em voz alta.",
-            "Seu navegador — voz, quando o Deepgram não está em uso. Nesse caso o reconhecimento de voz do próprio navegador processa o seu microfone: no Chrome isso significa que o Google recebe o áudio, e algumas das vozes que leem o entrevistador também são do Google. O Firefox não consegue fazer isso, e digitar sempre funciona.",
+            "Railway — hospedagem e banco de dados. Tudo acima é guardado na infraestrutura deles, nos Estados Unidos.",
+            "Groq — os modelos de linguagem que conduzem suas sessões e escrevem seus relatórios, e a transcrição da sua voz. Recebe o que cada coisa precisa: as instruções da sessão e a conversa, com suas respostas e o resumo do seu CV; o texto da sua tese e dos seus slides, se você os enviar; e o áudio do seu microfone enquanto você fala. Segundo suas próprias condições publicadas, não guarda isso por padrão, e pode conservá-lo por até 30 dias para resolver uma falha ou investigar um abuso.",
+            "OpenRouter — leitura de imagens. Se você ligar a câmera, ou enviar uma foto ou um documento digitalizado, essas imagens são enviadas por meio dele ao modelo do Google que as lê.",
+            "DeepInfra — a voz do entrevistador e da banca. Recebe o texto a ser lido em voz alta, nunca a sua voz.",
+            "Seu navegador — voz, quando os serviços acima não estão disponíveis ou não cobrem o seu idioma. Nesse caso o reconhecimento de voz do próprio navegador processa o seu microfone: no Chrome isso significa que o Google recebe o áudio, e algumas das vozes que leem o entrevistador também são do Google. Nem todos os navegadores conseguem fazer isso, e digitar sempre funciona.",
             "Resend — envio de e-mail. Recebe seu endereço e o conteúdo dos e-mails da conta.",
             "PostHog — análise de produto, em servidores nos Estados Unidos. Recebe quais telas são abertas, alguns eventos que nomeamos (uma conta foi criada, uma entrevista ou ensaio começou e terminou) e mapas de calor: onde na página as pessoas clicam e até onde rolam, como posições, nunca o texto embaixo. Se você entrou na conta, isso fica associado a um número interno, nunca ao seu e-mail. Nunca recebe suas respostas, sua transcrição, seu currículo nem seu trabalho, não grava a sessão e não deixa nenhum cookie: o identificador anônimo é descartado ao fechar a aba. Para sair, ative \"Não rastrear\" (Do Not Track) no seu navegador: o PostHog então não recebe nada.",
-            "Google Cloud — voz em português do Brasil. Quando um ensaio é em português, as falas da banca são enviadas ao Google para serem lidas em voz alta. Ele recebe só esse texto, nunca a sua voz nem o seu trabalho.",
             "Ko-fi e PayPal — apoio voluntário. Se você decidir apoiar o Mockio, paga na nossa página do Ko-fi (ko-fi.com/mockio) e o PayPal processa o pagamento, cada um segundo sua própria política de privacidade. Seu cartão e seus dados de pagamento vão para eles, nunca para nós. O Ko-fi nos mostra o mesmo que a qualquer criador: o nome e a mensagem que você deixar lá e o seu e-mail. Não vinculamos um apoio à sua conta do Mockio nem usamos esse e-mail para publicidade.",
             "Mercado Pago e Paddle — só para as assinaturas compradas antes de o Mockio ser gratuito. Eles continuam cuidando das renovações e cancelamentos dessas assinaturas e só nos informam o status. Nada novo é cobrado por meio deles.",
           ],

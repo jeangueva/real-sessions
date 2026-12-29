@@ -9,7 +9,7 @@ proveedor antes de recibir datos de una empresa.
 | OpenRouter | Modelo de lenguaje (entrevistador, evaluador, coach) | Solo usa endpoints que no guardan ni entrenan con lo que se les manda (`data_collection: "deny"`). Con `REALSESSIONS_OPENROUTER_PRIVACY=zdr` usa solo los de retención cero. | En la configuración de privacidad de OpenRouter, desactivar el registro de prompts. Probar `zdr` en staging: si un modelo no tiene endpoints de retención cero, la llamada falla. |
 | Deepgram | Transcripción (Nova-3) y voz Aura-2 | Cada conexión va con `mip_opt_out=true`: el audio queda fuera de su programa de mejora de modelos. | Confirmar en la consola de Deepgram que el proyecto no guarda el audio, y pedir su acuerdo de tratamiento de datos (DPA). |
 | DeepInfra | Voz Kokoro | Solo manda la frase que se va a decir, sin datos de la persona. | Confirmar en su política que no guarda las entradas, y pedir su DPA. |
-| Groq | Modelo (si se usa Groq) y, en febrero, transcripción con Whisper | Nada específico todavía. | Activar la retención cero de datos en la consola de Groq, si la cuenta la ofrece, y pedir su DPA. |
+| Groq | Modelo de lenguaje (entrevistador, evaluador, coach, tesis) y transcripción con Whisper. En producción desde diciembre de 2026 | Nada específico: no guarda las llamadas por defecto, pero puede conservarlas hasta 30 días por fallas o abuso. | Activar *Zero Data Retention* en console.groq.com → Settings → Data Controls, y pedir su DPA. Al activarla, quitar la frase de los 30 días de la Política de Privacidad y del aviso para empleados. |
 | Google (WaveNet) | Voz de respaldo | Solo manda la frase que se va a decir. | Ninguno para la voz. No usar el plan gratis de Gemini con datos de empresas. |
 
 Variables nuevas para la línea de empresas:
