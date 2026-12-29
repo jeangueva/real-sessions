@@ -26,7 +26,7 @@ export const COMPANY_OPERATOR = {
   email: "hello@getmockio.com",
 } as const;
 
-export const COMPANY_UPDATED = "2026-12-27";
+export const COMPANY_UPDATED = "2026-12-29";
 
 export function companyDraft(): boolean {
   return Object.values(COMPANY_OPERATOR).some((value) => value.includes(PLACEHOLDER));
@@ -130,9 +130,9 @@ export function employeePrivacy(): LegalDocument {
         body: [
           "Para funcionar, Mockio usa estos proveedores, con servidores fuera del Perú, principalmente en Estados Unidos. Cada uno recibe solo lo que necesita para su parte:",
           [
-            "OpenRouter — hace hablar al cliente simulado y califica la práctica. Recibe el texto de la llamada. Está configurado para usar solo modelos que no guardan ni entrenan con lo que reciben.",
-            "Deepgram — transcribe tu voz y puede leer en voz alta al cliente. Recibe el audio de tu micrófono durante la llamada, excluido de su programa de mejora de modelos.",
-            "DeepInfra y Google — leen en voz alta al cliente simulado. Reciben solo el texto que dice el cliente.",
+            "Groq — hace hablar al cliente simulado, califica la práctica y transcribe tu voz. Recibe el texto de la llamada y el audio de tu micrófono mientras hablas. Según sus propias condiciones publicadas, no guarda esto por defecto, y puede conservarlo hasta 30 días para resolver una falla o investigar un abuso.",
+            "DeepInfra — lee en voz alta al cliente simulado. Recibe solo el texto que dice el cliente, nunca tu voz.",
+            "Tu navegador — se encarga de la voz si los servicios anteriores no están disponibles. En Chrome, eso significa que Google recibe el audio de tu micrófono.",
             "Railway — aloja el servidor y la base de datos donde se guardan tus prácticas.",
             "Resend — envía el código de acceso a tu correo.",
           ],
