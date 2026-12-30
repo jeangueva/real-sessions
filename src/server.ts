@@ -208,6 +208,7 @@ import { createOrgStore, type OrgStore } from "./org.js";
 import { orgRoute, seatOf } from "./org-routes.js";
 import { can as orgCan } from "./org-access.js";
 import { orgInviteRoute } from "./org-invite.js";
+import { companySigninRoute } from "./org-signin.js";
 import { companySignupRoute } from "./org-signup.js";
 import { createOrgPracticeStore, type OrgPracticeStore } from "./org-practice.js";
 import { createOrgBillingStore, type OrgBillingStore } from "./org-billing.js";
@@ -1975,6 +1976,15 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (path.startsWith("/api/org/invite/")) {
     const handled = await orgInviteRoute(req, res, path, {
       accounts: ACCOUNTS, institutions: INSTITUTIONS, orgs: ORGS, ip: clientIp(req),
+      json, readJson, limited, deliver, normalizeEmail, signIn,
+    });
+    if (handled) return;
+  }
+
+  // Somebody with a company seat coming back: signed out, so also in front.
+  if (path.startsWith("/api/empresas/signin/")) {
+    const handled = await companySigninRoute(req, res, path, {
+      accounts: ACCOUNTS, institutions: INSTITUTIONS, ip: clientIp(req),
       json, readJson, limited, deliver, normalizeEmail, signIn,
     });
     if (handled) return;

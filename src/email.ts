@@ -174,6 +174,17 @@ export function companySignupEmail(email: string, code: string, company: string)
   });
 }
 
+export function companySigninEmail(email: string, code: string, company: string): EmailMessage {
+  return compose(email, `${code} es tu código para entrar a ${company} en Mockio`, {
+    heading: `Tu código: ${code}`,
+    body: [
+      `Con este código entras al espacio de ${company} en Mockio.`,
+      "Escríbelo en la pantalla donde lo pediste. Vence en 10 minutos.",
+    ],
+    footnote: "Si no pediste este código, ignora este correo: nadie entra sin él.",
+  });
+}
+
 export function companyAccessRequestEmail(admin: string, company: string, who: { name: string; email: string }): EmailMessage {
   return compose(admin, `${who.name} pide entrar a ${company} en Mockio`, {
     heading: `${who.name} pide entrar a ${company}`,

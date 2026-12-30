@@ -1,11 +1,15 @@
-import { fetchOrgSeat } from "@/lib/org-api";
+import { fetchOrgSeat, type OrgSeat } from "@/lib/org-api";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ScreenBoundary } from "./ScreenBoundary";
 import { PracticeLanguageMenu } from "./PracticeLanguageMenu";
 import {
   Home,
+  BarChart3,
   Building2,
+  PhoneCall,
+  ReceiptText,
+  Settings2,
   BookOpenCheck,
   Briefcase,
   ClipboardCheck,
@@ -39,9 +43,11 @@ import {
 } from "@/lib/spaces";
 
 /**
- * The signed-in shell, in two workspaces.
+ * The signed-in shell, for two platforms that share an account.
  *
- * Education and Professional have equal entry points and contextual navigation.
+ * `/app` is the person's own rehearsals; `/app/empresa` is their company's
+ * training. Each has its own sections, its own door when signed out and its
+ * own way out; someone with a seat crosses over from the account menu.
  *
  * One bar across the top, a streaming app's way, and the whole width below it
  * for the content. From `md` the open workspace's three to five sections are
@@ -71,10 +77,10 @@ interface Entry {
 }
 
 const GROUP_COPY = {
-  es: { thesis: "Mi tesis", sessions: "Mis sesiones" },
-  en: { thesis: "My thesis", sessions: "My sessions" },
-  pt: { thesis: "Meu trabalho", sessions: "Minhas sessões" },
-  fr: { thesis: "Mon mémoire", sessions: "Mes séances" },
+  es: { thesis: "Mi tesis", sessions: "Mis sesiones", company: "Ir a" },
+  en: { thesis: "My thesis", sessions: "My sessions", company: "Go to" },
+  pt: { thesis: "Meu trabalho", sessions: "Minhas sessões", company: "Ir para" },
+  fr: { thesis: "Mon mémoire", sessions: "Mes séances", company: "Aller à" },
 };
 
 /**
@@ -93,18 +99,8 @@ function useSpaceEntries(_space: Space): Entry[] {
   // Three places, whatever is being rehearsed: the box that starts anything,
   // the thesis (the one thing that has tools of its own), and what you have
   // done. Everything else starts from the box.
-  // A company seat adds the company's space; nobody else ever sees it.
-  const [company, setCompany] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void fetchOrgSeat().then((seat) => live && setCompany(seat.org ? seat.org.name : null));
-    return () => {
-      live = false;
-    };
-  }, []);
   return [
     { to: "/app", label: t("nav.home"), short: t("nav.home"), icon: Home, end: true, tour: "home" },
-    ...(company ? [{ to: "/app/empresa", label: "Mi empresa", short: "Empresa", icon: Building2, end: false, tour: "empresa" }] : []),
     {
       to: thesisPath("ensayar"), label: g.thesis, short: g.thesis, icon: Mic, end: true, tour: "thesis",
       children: [
@@ -121,6 +117,34 @@ function useSpaceEntries(_space: Space): Entry[] {
       to: "/app/progress", label: g.sessions, short: g.sessions, icon: Route, end: false, tour: "progress",
       also: ["/app/feedback", "/app/interviews", "/app/history", "/app/share"],
     },
+  ];
+}
+
+const COMPANY_HOME = "/app/empresa";
+
+/** Whether a path is the company's platform rather than the person's own. */
+function inCompany(pathname: string): boolean {
+  return pathname === COMPANY_HOME || pathname.startsWith(`${COMPANY_HOME}/`);
+}
+
+/**
+ * The company platform's sections. Spanish only, like its screens. An agent
+ * has their practices; whoever leads a team opens on its panel.
+ */
+function companyEntries(seat: OrgSeat | null): Entry[] {
+  if (!seat?.org || !seat.member) return [];
+  const leads = seat.member.role !== "employee";
+  const at = (page: string) => `${COMPANY_HOME}/${page}`;
+  const practices: Entry = {
+    to: COMPANY_HOME, label: "Mis prácticas", short: "Prácticas", icon: PhoneCall, end: true, tour: "practicas",
+    also: leads ? [at("llamada")] : [at("llamada"), at("resultado")],
+  };
+  if (!leads) return [practices];
+  return [
+    { to: at("panel"), label: "Panel", short: "Panel", icon: BarChart3, end: false, tour: "panel", also: [at("resultado")] },
+    { to: at("gestion"), label: "Gestión", short: "Gestión", icon: Settings2, end: false, tour: "gestion", also: [at("escenarios")] },
+    { to: at("plan"), label: "Plan", short: "Plan", icon: ReceiptText, end: false, tour: "plan" },
+    practices,
   ];
 }
 
@@ -166,6 +190,8 @@ function useSpace(): Space {
 export function AppShell() {
   const t = useT();
   const tt = useThesisT();
+  const { locale } = useLocale();
+  const companyWord = (GROUP_COPY[locale as keyof typeof GROUP_COPY] ?? GROUP_COPY.en).company;
   // A student who arrived through an advisor's link is linked on their first
   // visit inside the app — linked only: sharing progress is theirs to choose.
   useEffect(() => {
@@ -193,7 +219,21 @@ export function AppShell() {
   // A call holds the whole screen: no bar to tap by accident mid-sentence.
   const inCall = /^\/app\/(session|empresa\/llamada\/\d+)$/.test(location.pathname.replace(/\/+$/, ""));
   const space = useSpace();
-  const entries = useSpaceEntries(space);
+  const company = inCompany(location.pathname);
+  const personal = useSpaceEntries(space);
+  // Asked only once signed in: the answer is kept for the page's life, and a
+  // signed-out "no company" would hide the seat of who signs in next.
+  const [seat, setSeat] = useState<OrgSeat | null>(null);
+  const signedIn = session?.kind === "user";
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    void fetchOrgSeat().then((found) => live && setSeat(found));
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
+  const entries = company ? companyEntries(seat) : personal;
   /**
    * Whether to show the review entry point. The server decides — this only
    * hides a link, and the route itself is 404 for anyone not on the allowlist.
@@ -231,11 +271,12 @@ export function AppShell() {
     // A network failure is treated the same as no session. The alternative is
     // rendering a shell whose every panel then fails its own request, which
     // reads as a broken product rather than as one asking you to sign in.
+    const door = inCompany(location.pathname) ? "/empresas/ingresar" : "/signin";
     fetchSession()
       .then((result) => {
         setSession(result);
         if (result.kind !== "user") {
-          navigate("/signin", {
+          navigate(door, {
             replace: true,
             state: { from: location.pathname + location.hash },
           });
@@ -243,7 +284,7 @@ export function AppShell() {
       })
       .catch(() => {
         setSession({ kind: null, email: null });
-        navigate("/signin", {
+        navigate(door, {
           replace: true,
           state: { from: location.pathname + location.hash },
         });
@@ -258,7 +299,10 @@ export function AppShell() {
   const who = name || session.email || "";
   // What is yours rather than a place to rehearse: kept one tap away in the
   // account menu, so the bar holds only the three places.
-  const account = [
+  const account = company
+    ? [{ to: "/app", label: "Ir a mi Mockio personal", icon: Home }]
+    : [
+    ...(seat?.org ? [{ to: COMPANY_HOME, label: `${companyWord} ${seat.org.name}`, icon: Building2 }] : []),
     { to: "/app/applications", label: t("nav.applications"), icon: Briefcase },
     { to: "/app/profile", label: t("nav.context"), icon: FileUser },
     { to: "/app/advisor", label: tt("railForAdvisors"), icon: GraduationCap },
@@ -269,10 +313,10 @@ export function AppShell() {
   return (
     <div className="flex min-h-dvh flex-col bg-surface-deep">
       <TopBar
-        space={space}
+        company={company ? (seat?.org?.name ?? "Empresas") : null}
         entries={entries}
         account={account}
-        isPremium={isPremium}
+        isPremium={isPremium && !company}
         who={who}
         email={session.email}
       />
@@ -302,7 +346,7 @@ export function AppShell() {
       {/* Not during a call: on a phone the call's own controls are the bar
           along the bottom, and the sections' tabs sat on top of them and over
           the defence clock. Leaving goes through the call's red button. */}
-      {!inCall && <MobileNav entries={entries} space={space} />}
+      {!inCall && entries.length > 0 && <MobileNav entries={entries} space={space} />}
     </div>
   );
 }
@@ -320,14 +364,15 @@ interface AccountLink {
  * nothing else marks them — the content under the bar should hold the eye.
  */
 function TopBar({
-  space,
+  company,
   entries,
   account,
   isPremium,
   who,
   email,
 }: {
-  space: Space;
+  /** The company's name on its platform; null on the person's own. */
+  company: string | null;
   entries: Entry[];
   account: AccountLink[];
   isPremium: boolean;
@@ -339,10 +384,11 @@ function TopBar({
   return (
     <header className="nav-lifted sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 items-center gap-3 px-3 sm:px-5 lg:gap-6 lg:px-10">
-        <Link to="/app" className="focus-ring flex shrink-0 items-center gap-2.5 rounded-[0.6rem]" aria-label="Mockio">
+        <Link to={company ? (entries[0]?.to ?? COMPANY_HOME) : "/app"} className="focus-ring flex shrink-0 items-center gap-2.5 rounded-[0.6rem]" aria-label="Mockio">
           <Mark size={30} className="rounded-[0.55rem] shadow-card" />
           <Wordmark mark={false} className="hidden text-lg font-semibold text-cream-bright xl:inline-flex" />
         </Link>
+        {company && <span className="min-w-0 max-w-[12rem] truncate text-sm font-semibold text-cream-bright md:max-w-[16rem]">{company}</span>}
 
         {/* md and up: the sections as words. Few enough to fit. */}
         <nav aria-label={t("nav.sections")} className="hidden min-w-0 items-center gap-1 md:flex">
@@ -358,7 +404,8 @@ function TopBar({
             </span>
           )}
 
-          <PracticeLanguageMenu />
+          {/* The company's calls are in Spanish. */}
+          {!company && <PracticeLanguageMenu />}
 
           <Menu
             label={t("nav.settings")}
@@ -381,7 +428,7 @@ function TopBar({
                 label: t("nav.signOut"),
                 icon: LogIn,
                 onSelect: () => {
-                  void signOut().then(() => window.location.assign("/"));
+                  void signOut().then(() => window.location.assign(company ? "/empresas" : "/"));
                 },
               },
             ]}

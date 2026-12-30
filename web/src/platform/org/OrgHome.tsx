@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, Eye, PhoneCall, Settings2 } from "lucide-react";
+import { Eye, PhoneCall } from "lucide-react";
 import { DIFFICULTY, fetchMyAssignments, fetchOrgSeat, OrgApiError, type AssignedPractice, type OrgSeat } from "@/lib/org-api";
 
 /**
@@ -20,9 +20,16 @@ export function OrgHome() {
   }, []);
 
   if (seat && !seat.org) {
-    return <main className="mx-auto max-w-lg px-4 py-6 text-sm text-cream-dim">No perteneces a una empresa en Mockio. Pide a tu jefe el link de invitación de tu equipo.</main>;
+    return (
+      <main className="mx-auto max-w-lg px-4 py-6 text-sm text-cream-dim">
+        <p>No perteneces a una empresa en Mockio. Pide a tu jefe el link de invitación de tu equipo.</p>
+        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+          <Link to="/empresas/registro" className="focus-ring rounded text-cream-bright underline underline-offset-4">Crear la cuenta de mi empresa</Link>
+          <Link to="/app" className="focus-ring rounded text-cream-bright underline underline-offset-4">Ir a mi Mockio personal</Link>
+        </p>
+      </main>
+    );
   }
-  const leads = seat?.member && seat.member.role !== "employee";
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pb-10 pt-4">
@@ -31,19 +38,6 @@ export function OrgHome() {
         <h1 className="mt-1 text-2xl font-semibold text-cream-bright">Mis prácticas</h1>
         {seat?.member?.team && <p className="mt-1 text-sm text-cream-dim">Equipo {seat.member.team.name}</p>}
       </header>
-
-      {leads && (
-        <div className="grid grid-cols-2 gap-3">
-          <Link to="/app/empresa/panel" className="focus-ring flex items-center gap-3 rounded-xl bg-surface-lift p-4 text-cream-bright transition-transform active:scale-[0.99]">
-            <BarChart3 aria-hidden className="h-5 w-5 text-accent-text" />
-            <span className="text-sm font-semibold">Panel</span>
-          </Link>
-          <Link to="/app/empresa/gestion" className="focus-ring flex items-center gap-3 rounded-xl bg-surface-lift p-4 text-cream-bright transition-transform active:scale-[0.99]">
-            <Settings2 aria-hidden className="h-5 w-5 text-accent-text" />
-            <span className="text-sm font-semibold">Gestión</span>
-          </Link>
-        </div>
-      )}
 
       <p className="flex gap-2 text-xs text-cream-faint">
         <Eye aria-hidden className="h-4 w-4 shrink-0" />

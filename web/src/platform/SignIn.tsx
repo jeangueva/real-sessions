@@ -26,7 +26,7 @@ const PENDING_TITLE: Record<string, string> = {
   en: "Create your account to see your diagnosis.",
 };
 
-export function SignIn() {
+export function SignIn({ start = "in" }: { start?: "in" | "up" }) {
   const t = useT();
   const { locale } = useLocale();
   const navigate = useNavigate();
@@ -34,7 +34,7 @@ export function SignIn() {
   // A thesis picked on the public page: this visitor is almost certainly
   // new, so the form opens on sign-up and says what happens next.
   const [pending] = useState(() => pendingThesisName());
-  const [mode, setMode] = useState<"in" | "up">(() => (pending ? "up" : "in"));
+  const [mode, setMode] = useState<"in" | "up">(() => (pending ? "up" : start));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ export function SignIn() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout tabs={mode === "in" ? { people: "/signin", companies: "/empresas/ingresar" } : { people: "/registro", companies: "/empresas/registro" }}>
     <h1 className="text-title font-semibold text-cream-bright">
       {mode === "in"
         ? t("auth.signInTitle")

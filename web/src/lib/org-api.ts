@@ -390,4 +390,6 @@ export interface CompanySignupForm {
 export const requestSignupCode = (form: CompanySignupForm) => call<{ sent: boolean }>("/api/empresas/signup/code", post(form));
 export const verifySignupCode = (email: string, code: string) =>
   call<{ company: { code: string; name: string } }>("/api/empresas/signup/verify", post({ email, code }));
+export const requestSigninCode = (email: string) => call<{ sent: boolean }>("/api/empresas/signin/code", post({ email }));
+export const verifySigninCode = (email: string, code: string) => call<{ company: string }>("/api/empresas/signin/verify", post({ email, code }));
 export const requestCompanyAccess = (name: string, email: string) => call<{ sent: boolean }>("/api/empresas/signup/access", post({ name, email }));
