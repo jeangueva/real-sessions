@@ -4,6 +4,7 @@ import { ArrowUp, Play } from "lucide-react";
 import { HeroVideo, Wordmark } from "@/design-system";
 import { useLocale } from "@/hooks/useLocale";
 import { savePendingAsk } from "@/lib/pending-ask";
+import { AudienceTabs } from "./AudienceTabs";
 import { TrustSection, WaysSection } from "./LandingClosers";
 import { ScenarioKinds } from "./ScenarioKinds";
 
@@ -30,6 +31,7 @@ const COPY = {
     placeholder: "Cuéntame la situación…",
     send: "Empezar",
     signIn: "Iniciar sesión",
+    signUp: "Crear cuenta",
     popular: "Populares",
     terms: "Términos",
     privacy: "Privacidad",
@@ -137,6 +139,7 @@ const COPY = {
     placeholder: "Describe the situation…",
     send: "Start",
     signIn: "Sign in",
+    signUp: "Create account",
     popular: "Popular",
     terms: "Terms",
     privacy: "Privacy",
@@ -244,6 +247,7 @@ const COPY = {
     placeholder: "Conte a situação…",
     send: "Começar",
     signIn: "Entrar",
+    signUp: "Criar conta",
     popular: "Populares",
     terms: "Termos",
     privacy: "Privacidade",
@@ -351,6 +355,7 @@ const COPY = {
     placeholder: "Décrivez la situation…",
     send: "Commencer",
     signIn: "Se connecter",
+    signUp: "Créer un compte",
     popular: "Populaires",
     terms: "Conditions",
     privacy: "Confidentialité",
@@ -490,11 +495,20 @@ export function PublicLanding() {
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/55" />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-black" />
 
-      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] sm:px-6">
+      <div className="relative z-10 border-b border-white/15 pt-[env(safe-area-inset-top,0px)]">
+        <AudienceTabs current="people" media className="mx-auto max-w-6xl px-4 sm:px-6" />
+      </div>
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:px-6">
         <Wordmark className="text-xl font-semibold text-white" />
-        <Link to="/signin" className="focus-ring rounded-full px-3 py-1.5 text-sm text-white/80 transition-colors hover:text-white">
-          {c.signIn}
-        </Link>
+        <div className="flex items-center gap-1">
+          <Link to="/signin" className="focus-ring whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm text-white/80 transition-colors hover:text-white">
+            {c.signIn}
+          </Link>
+          {/* Below 360px the two do not fit beside the name; sign-in leads to it. */}
+          <Link to="/registro" className="focus-ring hidden whitespace-nowrap rounded-full bg-white px-3.5 min-[360px]:inline-flex py-1.5 text-sm font-medium text-black transition-opacity hover:opacity-85">
+            {c.signUp}
+          </Link>
+        </div>
       </header>
 
       <section className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">

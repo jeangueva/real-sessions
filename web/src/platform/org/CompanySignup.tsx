@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Action, Notice, Panel } from "@/design-system";
+import { Action, Notice } from "@/design-system";
 import { AuthLayout } from "../AuthLayout";
 import {
   fetchOrgSeat,
@@ -71,10 +71,8 @@ export function CompanySignup() {
 
   const field = "flex flex-col gap-1 text-sm text-cream-dim";
   return (
-    <AuthLayout>
-      <Panel className="w-full max-w-md p-6 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-wide text-accent-text">Mockio para empresas</p>
-        <h1 className="mt-1 text-2xl font-semibold text-cream-bright">Crea la cuenta de tu empresa</h1>
+    <AuthLayout home="companies" tabs={{ people: "/registro", companies: "/empresas/registro" }}>
+        <h1 className="text-2xl font-semibold text-cream-bright">Crea la cuenta de tu empresa</h1>
         <p className="mt-1 text-sm text-cream-dim">Sin tarjeta. En 5 minutos armas el primer escenario con tu guion.</p>
 
         {step === "details" && (
@@ -157,7 +155,10 @@ export function CompanySignup() {
           </div>
         )}
         {error && <p role="alert" className="mt-3 text-sm text-step-text">{error}</p>}
-      </Panel>
+        <p className="mt-6 text-sm text-cream-dim">
+          ¿Tu empresa ya tiene cuenta?{" "}
+          <Link to="/empresas/ingresar" className="focus-ring rounded text-cream-bright underline underline-offset-4">Entra aquí</Link>
+        </p>
     </AuthLayout>
   );
 }

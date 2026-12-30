@@ -25,6 +25,7 @@ import { DevDataToggle } from "@/platform/DevDataToggle";
  * are the first thing a stranger sees, and a spinner in front of them would
  * trade a smaller download for a slower page.
  */
+const CompanySignIn = lazy(() => import("@/platform/org/CompanySignIn").then((m) => ({ default: m.CompanySignIn })));
 const CompanySignup = lazy(() => import("@/platform/org/CompanySignup").then((m) => ({ default: m.CompanySignup })));
 const JoinCompany = lazy(() => import("@/platform/org/JoinCompany").then((m) => ({ default: m.JoinCompany })));
 const OrgHome = lazy(() => import("@/platform/org/OrgHome").then((m) => ({ default: m.OrgHome })));
@@ -118,7 +119,8 @@ export function App() {
         <Route path="/empresas/privacidad" element={<EmployeePrivacy />} />
         <Route path="/empresas/demo" element={<Suspense fallback={null}><EmpresasDemo /></Suspense>} />
         <Route path="/instituciones" element={<Suspense fallback={null}><InstitutionsPage /></Suspense>} />
-        <Route path="/signin" element={<SignIn />} />
+        <Route path="/signin" element={<SignIn key="in" />} />
+        <Route path="/registro" element={<SignIn key="up" start="up" />} />
         {/* One route for both halves: request a link, or use one. */}
         <Route path="/reset" element={<ResetPassword />} />
         <Route path="/unsubscribe" element={<Unsubscribe />} />
@@ -152,6 +154,7 @@ export function App() {
           }
         />
         <Route path="/verify" element={<ConfirmEmail />} />
+        <Route path="/empresas/ingresar" element={<Suspense fallback={null}><CompanySignIn /></Suspense>} />
         <Route path="/empresas/registro" element={<Suspense fallback={null}><CompanySignup /></Suspense>} />
         <Route path="/unirse/:token" element={<Suspense fallback={null}><JoinCompany /></Suspense>} />
         {/* Outside the shell: reachable without an account, and linked from

@@ -63,10 +63,12 @@ export function EmpresasPage() {
           { label: "Precio", href: "#precio" },
           { label: "Demo", href: "#demo" },
         ]}
-        cta={{ label: "Pedir un piloto", to: "/empresas#contacto" }}
+        companies
+        signIn={{ label: "Iniciar sesión", to: "/empresas/ingresar" }}
+        cta={{ label: "Crear cuenta", to: "/empresas/registro" }}
       />
 
-      <section className="pt-[calc(3.5rem+env(safe-area-inset-top,0px))]">
+      <section>
         <ContentColumn className="grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <FadeRise>
             <p className="text-sm font-semibold uppercase tracking-wide text-accent-text">Para call centers</p>
@@ -77,14 +79,14 @@ export function EmpresasPage() {
               Un cliente simulado por voz, desde el celular. Cada práctica se califica contra tu propio guion, con la frase exacta que dijo el agente.
             </Lede>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <a href="#contacto" onClick={jump("#contacto")}>
-                <Action withArrow className="px-6 py-3 text-base">
-                  Pedir un piloto
+              <Link to="/empresas/registro" className="focus-ring rounded-full">
+                <Action withArrow tabIndex={-1} className="px-6 py-3 text-base">
+                  Crear la cuenta sin tarjeta
                 </Action>
-              </a>
-              <Link to="/empresas/registro" className="focus-ring inline-flex items-center rounded-full text-base font-semibold text-cream-bright underline underline-offset-4">
-                Crear la cuenta sin tarjeta
               </Link>
+              <a href="#contacto" onClick={jump("#contacto")} className="focus-ring inline-flex items-center rounded-full text-base font-semibold text-cream-bright underline underline-offset-4">
+                Pedir un piloto
+              </a>
               <a href="#demo" onClick={jump("#demo")} className="focus-ring group inline-flex items-center gap-1 rounded-full text-base font-semibold text-accent-text">
                 Probar una llamada
                 <ArrowRight aria-hidden className="h-4 w-4 transition-transform duration-200 ease-press group-hover:translate-x-0.5" />

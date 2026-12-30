@@ -60,7 +60,7 @@ export function JoinCompany() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout home="companies">
       <Panel className="w-full max-w-md p-6 sm:p-8">
         {failure ? (
           <Notice tone="error">{failure}</Notice>

@@ -67,7 +67,7 @@ export function OpsCompanies() {
                 setError(null);
                 createOpsCompany({ name: form.name, adminEmail: form.adminEmail, adminName: form.adminName || undefined })
                   .then(({ company }) => {
-                    setNotice(`Listo: ${company.name}. Dile a ${company.adminEmail} que entre en getmockio.com/signin con ese correo.`);
+                    setNotice(`Listo: ${company.name}. Dile a ${company.adminEmail} que entre en getmockio.com/empresas/ingresar con ese correo.`);
                     setForm({ name: "", adminEmail: "", adminName: "" });
                     return load();
                   })

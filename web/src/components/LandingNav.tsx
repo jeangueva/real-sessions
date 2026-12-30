@@ -4,6 +4,7 @@ import { scrollToSection } from "@/lib/scroll-to-section";
 import { useT } from "@/hooks/useLocale";
 import type { MessageKey } from "@/lib/i18n";
 import { Wordmark } from "@/design-system";
+import { AudienceTabs } from "./AudienceTabs";
 
 /**
  * The landing nav: one translucent bar, pinned, the same at every scroll
@@ -27,11 +28,21 @@ const NAV: { label: MessageKey; href: string }[] = [
 export function LandingNav({
   links,
   cta,
+  signIn,
+  companies = false,
 }: {
   /** Another landing's sections, already in the reader's language. */
   links?: { label: string; href: string }[];
   /** Another landing's way in. */
   cta?: { label: string; to: string };
+  /** Another landing's door for who already has an account. */
+  signIn?: { label: string; to: string };
+  /**
+   * The companies' home: the two homes' tabs sit above the bar, in the page,
+   * and the bar sticks once they have scrolled away. It then takes its own
+   * room, so the page adds none for it.
+   */
+  companies?: boolean;
 } = {}) {
   const t = useT();
   const items = links ?? NAV.map(({ label, href }) => ({ label: t(label), href }));
@@ -50,10 +61,16 @@ export function LandingNav({
     "focus-ring whitespace-nowrap rounded-full px-3 py-1.5 text-xs text-cream-dim transition-colors duration-200 hover:text-cream-bright";
 
   return (
+    <>
+    {companies && (
+      <div className="border-b border-line bg-surface-deep pt-[env(safe-area-inset-top)]">
+        <AudienceTabs current="companies" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-10" />
+      </div>
+    )}
     <header
-      className={`nav-lifted fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)] transition-[border-color] duration-300 ${
-        scrolled ? "" : "!border-transparent"
-      }`}
+      className={`nav-lifted top-0 z-50 transition-[border-color] duration-300 ${
+        companies ? "sticky" : "fixed inset-x-0 pt-[env(safe-area-inset-top)]"
+      } ${scrolled ? "" : "!border-transparent"}`}
     >
       <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <a
@@ -89,8 +106,8 @@ export function LandingNav({
         </ul>
 
         <div className="flex items-center gap-1">
-          <Link to="/signin" className={link}>
-            {t("land.signIn")}
+          <Link to={signIn?.to ?? "/signin"} className={link}>
+            {signIn?.label ?? t("land.signIn")}
           </Link>
           <Link
             to={cta?.to ?? "/app"}
@@ -101,5 +118,6 @@ export function LandingNav({
         </div>
       </nav>
     </header>
+    </>
   );
 }
