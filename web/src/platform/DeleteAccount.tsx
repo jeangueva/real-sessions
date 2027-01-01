@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { MonoLabel, Field, Panel } from "@/design-system";
@@ -33,7 +34,7 @@ export function DeleteAccount({ email }: { email: string }) {
       await deleteAccount(typed.trim());
       // A full navigation, not a router push: the identity cookie is gone and
       // every screen behind it would now render as a stranger's.
-      window.location.assign("/");
+      window.location.assign(HOMES.people);
     } catch (caught) {
       setError(
         caught instanceof ApiError ? caught.message : t("delete.couldNot"),

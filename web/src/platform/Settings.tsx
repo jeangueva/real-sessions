@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { freeAccessCopy } from "@/lib/free-access-copy";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -598,7 +599,7 @@ export function Settings() {
           <p className="text-sm text-cream-dim">{t("settings.signOutHint")}</p>
           <Action
             tone="quiet"
-            onClick={() => void signOut().then(() => window.location.assign("/"))}
+            onClick={() => void signOut().then(() => window.location.assign(HOMES.people))}
           >
             <LogOut aria-hidden className="h-4 w-4" />
             {t("nav.signOut")}

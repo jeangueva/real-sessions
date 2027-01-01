@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -28,7 +29,7 @@ export function EmpresasDemo() {
     <main className="min-h-dvh bg-surface-deep">
       <div className="border-b border-[color:var(--line)] bg-surface-card">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link to="/empresas" className="focus-ring inline-flex items-center gap-1.5 rounded-full text-sm text-accent-text">
+          <Link to={HOMES.companies} className="focus-ring inline-flex items-center gap-1.5 rounded-full text-sm text-accent-text">
             <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
             Mockio para call centers
           </Link>

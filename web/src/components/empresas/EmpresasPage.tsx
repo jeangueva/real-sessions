@@ -38,15 +38,15 @@ const jump = (href: string) => (event: { preventDefault(): void }) => {
 
 export function EmpresasPage() {
   useEffect(() => {
-    const previous = document.title;
     document.title = "Mockio para call centers";
-    return () => {
-      document.title = previous;
-    };
+    const meta = "Tus agentes ensayan por voz con clientes simulados y cada práctica se califica con tu propio guion. Para call centers.";
+    document.querySelector('meta[name="description"]')?.setAttribute("content", meta);
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", meta);
   }, []);
 
   return (
-    <main className="overflow-x-clip bg-black text-white">
+    <main lang="es" className="overflow-x-clip bg-black text-white">
       <div className="on-media relative isolate flex min-h-[100svh] flex-col overflow-hidden">
         <HeroVideo bare focus="object-[50%_20%] md:object-[65%_15%]" src={HERO_VIDEO} poster={STILL} />
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/60" />

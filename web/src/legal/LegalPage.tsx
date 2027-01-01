@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useLocale, useT } from "@/hooks/useLocale";
@@ -71,7 +72,7 @@ function Shell({ document: doc }: { document: LegalDocument }) {
     <main className="min-h-dvh bg-surface-base">
       <div className="mx-auto flex max-w-2xl flex-col gap-10 px-6 py-16">
         <Link
-          to="/"
+          to={HOMES.people}
           className="focus-ring inline-flex w-fit items-center gap-2 rounded py-1.5 text-xs text-cream-dim transition-colors hover:text-cream-bright"
         >
           <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" aria-hidden />
@@ -135,7 +136,7 @@ function CompanyShell({ document: doc, other }: { document: LegalDocument; other
     <main className="min-h-dvh bg-surface-base" lang="es">
       <div className="mx-auto flex max-w-2xl flex-col gap-10 px-6 py-16">
         <Link
-          to="/empresas"
+          to={HOMES.companies}
           className="focus-ring inline-flex w-fit items-center gap-2 rounded py-1.5 text-xs text-cream-dim transition-colors hover:text-cream-bright"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />

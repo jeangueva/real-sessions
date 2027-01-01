@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { fetchOrgSeat, type OrgSeat } from "@/lib/org-api";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -428,7 +429,7 @@ function TopBar({
                 label: t("nav.signOut"),
                 icon: LogIn,
                 onSelect: () => {
-                  void signOut().then(() => window.location.assign(company ? "/empresas" : "/"));
+                  void signOut().then(() => window.location.assign(company ? HOMES.companies : HOMES.people));
                 },
               },
             ]}
