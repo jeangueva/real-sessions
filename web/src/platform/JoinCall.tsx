@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { privacyFor, termsFor, legalLocale } from "@/legal/content";
@@ -331,7 +332,7 @@ function InCall({
           type="button"
           onClick={() => {
             local?.getTracks().forEach((track) => track.stop());
-            window.location.assign("/");
+            window.location.assign(HOMES.people);
           }}
           className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-full bg-surface-lift px-4 py-2 text-sm font-semibold text-cream-bright transition-[background-color,transform] duration-150 ease-press hover:bg-cream/15 active:scale-[0.97]"
         >

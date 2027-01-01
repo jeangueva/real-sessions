@@ -1,9 +1,10 @@
+import { HOMES } from "@/lib/homes";
 import { Link } from "react-router-dom";
 import { useLocale } from "@/hooks/useLocale";
 
 /**
- * Mockio's two front doors: people rehearsing for themselves, and companies
- * training their agents. Each has its own page, sign-up and platform, so the
+ * Mockio's two front doors: companies training their agents, and people
+ * rehearsing for themselves. Each has its own page, sign-up and platform, so the
  * same two tabs sit above both pages and on every way in.
  */
 
@@ -20,7 +21,7 @@ const COPY: Record<string, { label: string; people: string; companies: string }>
 
 export function AudienceTabs({
   current,
-  to = { people: "/", companies: "/empresas" },
+  to = HOMES,
   media = false,
   className = "",
 }: {
@@ -38,7 +39,7 @@ export function AudienceTabs({
     : { on: "border-accent text-cream-bright", off: "text-cream-dim hover:text-cream-bright" };
   return (
     <nav aria-label={copy.label} className={`flex gap-6 ${className}`}>
-      {(["people", "companies"] as const).map((audience) => (
+      {(["companies", "people"] as const).map((audience) => (
         <Link
           key={audience}
           to={to[audience]}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { stubApi } from "./support/render";
 
@@ -47,7 +47,7 @@ describe("the two homes", () => {
     const people = render(<MemoryRouter><PublicLanding /></MemoryRouter>);
     let tabs = within(screen.getByRole("navigation", { name: "Choose your Mockio" }));
     expect(tabs.getByRole("link", { name: "Personal" })).toHaveAttribute("aria-current", "page");
-    expect(tabs.getByRole("link", { name: "Companies" })).toHaveAttribute("href", "/empresas");
+    expect(tabs.getByRole("link", { name: "Companies" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
     expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/registro");
     people.unmount();
@@ -55,9 +55,35 @@ describe("the two homes", () => {
     render(<MemoryRouter><EmpresasPage /></MemoryRouter>);
     tabs = within(screen.getByRole("navigation", { name: "Choose your Mockio" }));
     expect(tabs.getByRole("link", { name: "Companies" })).toHaveAttribute("aria-current", "page");
-    expect(tabs.getByRole("link", { name: "Personal" })).toHaveAttribute("href", "/");
+    expect(tabs.getByRole("link", { name: "Personal" })).toHaveAttribute("href", "/personas");
+    expect(tabs.getAllByRole("link").map((tab) => tab.textContent)).toEqual(["Companies", "Personal"]);
     expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/empresas/ingresar");
     expect(screen.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/empresas/registro");
+  });
+});
+
+describe("the addresses", () => {
+  const visit = async (path: string) => {
+    stubApi({});
+    window.history.replaceState(null, "", path);
+    const { App } = await import("@/App");
+    return render(<App />);
+  };
+
+  it("open on companies, and give people their own page", async () => {
+    const home = await visit("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "La llamada difícil se practica antes" })).toBeInTheDocument();
+    home.unmount();
+    await visit("/personas");
+    expect(await screen.findByRole("link", { name: "Create account" }, { timeout: 15000 })).toHaveAttribute("href", "/registro");
+  });
+
+  it("keep the links already sent working", async () => {
+    const old = await visit("/empresas#precio");
+    await waitFor(() => expect(window.location.pathname + window.location.hash).toBe("/#precio"));
+    old.unmount();
+    await visit("/?asesor=ABC");
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/personas?asesor=ABC"));
   });
 });
 

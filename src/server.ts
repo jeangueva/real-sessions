@@ -4054,7 +4054,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
         currency: PACK_CURRENCY,
       },
       advisor,
-      link: `${siteUrl()}/?asesor=${advisor.code}`,
+      link: `${siteUrl()}/personas?asesor=${advisor.code}`,
       linked: links.length,
       students,
       commissions: {

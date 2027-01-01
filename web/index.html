@@ -14,19 +14,20 @@
          theme was chosen in the app rather than by the OS. -->
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F0E9" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141311" />
-    <title>Mockio | Practica para estudiar, trabajar y conversar</title>
+    <title>Mockio | Practica por voz las conversaciones difíciles</title>
     <meta
       name="description"
-      content="Practica tesis, escenarios académicos, entrevistas, conversaciones difíciles e intuición. Educación y Profesional, 100% gratis. Apoyo opcional desde USD 1."
+      content="Call centers que entrenan a sus agentes con clientes simulados, y personas que ensayan su tesis, una entrevista o una conversación difícil."
     />
     <!-- Every address is answered with this one file, so a canonical written
-         here would tell a search engine that /empresas is a copy of the home
+         here would tell a search engine that /personas is a copy of the home
          page and to drop it. It is written from the address instead. -->
     <script>
       (function () {
         var page = location.pathname.replace(/\/+$/, "") || "/";
-        // The same landing under a second address.
-        if (page === "/entrevistas") page = "/";
+        // The same pages under a second address.
+        if (page === "/entrevistas") page = "/personas";
+        if (page === "/empresas") page = "/";
         var link = document.createElement("link");
         link.rel = "canonical";
         link.href = "%VITE_SITE_URL%" + page;
@@ -39,10 +40,10 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Mockio" />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
-    <meta property="og:title" content="Mockio | Practica para estudiar, trabajar y conversar" />
+    <meta property="og:title" content="Mockio | Practica por voz las conversaciones difíciles" />
     <meta
       property="og:description"
-      content="Practica tesis, escenarios académicos, entrevistas, conversaciones difíciles e intuición. Educación y Profesional, 100% gratis. Apoyo opcional desde USD 1."
+      content="Call centers que entrenan a sus agentes con clientes simulados, y personas que ensayan su tesis, una entrevista o una conversación difícil."
     />
     <!-- Drawn from scripts/share-image.html. -->
     <meta property="og:image" content="%VITE_SITE_URL%/og.jpg" />

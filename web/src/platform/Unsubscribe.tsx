@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Action, Notice, Panel, Wordmark } from "@/design-system";
@@ -76,7 +77,7 @@ export function Unsubscribe() {
         )}
 
         <Link
-          to="/"
+          to={HOMES.people}
           className="focus-ring rounded text-xs text-cream-faint underline underline-offset-4 hover:text-cream-bright"
         >
           {t("auth.backHome")}

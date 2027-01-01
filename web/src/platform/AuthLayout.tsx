@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
@@ -30,7 +31,7 @@ export function AuthLayout({
     <main className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-surface-deep px-6 py-10">
       <div className="w-full max-w-md">
         <Link
-          to={home === "companies" ? "/empresas" : "/"}
+          to={HOMES[home]}
           className="focus-ring inline-flex items-center gap-1.5 rounded-full text-sm text-accent-text transition-opacity hover:opacity-80"
         >
           <ArrowLeft className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden />

@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { Link } from "react-router-dom";
 import { Globe } from "lucide-react";
 import { Wordmark } from "@/design-system";
@@ -44,7 +45,7 @@ export function SiteFooter() {
               page itself says which language the text is in. */}
           {/* The page for companies is in Spanish only, for Lima, and the
               name reads the same in Spanish and English. */}
-          <Link to="/empresas" className={link}>
+          <Link to={HOMES.companies} className={link}>
             Call centers
           </Link>
           <Link to="/terms" className={link}>

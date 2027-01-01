@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect } from "react";
 import { isThesisSection, thesisPath } from "@/lib/spaces";
 import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { PublicLanding } from "@/components/PublicLanding";
+import { EmpresasPage } from "@/components/empresas/EmpresasPage";
+import { HOMES } from "@/lib/homes";
 import { WorkspaceHome } from "@/platform/WorkspaceHome";
 import { CompanyTerms, EmployeePrivacy, Privacy, Terms } from "@/legal/LegalPage";
 import { SignIn } from "@/platform/SignIn";
@@ -68,9 +69,24 @@ const InterviewDetail = lazy(() => import("@/platform/InterviewDetail").then((m)
  * bundle, and everyone who only reads the landing page would carry it.
  */
 const SharedReport = lazy(() => import("@/platform/SharedReport").then((m) => ({ default: m.SharedReport })));
+/**
+ * The front page. Advisors have already handed out `/?asesor=CODE`, which was
+ * the people's home when it was sent, so that link still leads there.
+ */
+function Home() {
+  const { search } = useLocation();
+  return new URLSearchParams(search).has("asesor") ? <Navigate to={`${HOMES.people}${search}`} replace /> : <EmpresasPage />;
+}
+
+/** `/empresas` was the company home's own address, and is in links already sent. */
+function EmpresasMoved() {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${HOMES.companies}${search}${hash}`} replace />;
+}
+
 /** The two pages for the people around the student: affiliates and schools. */
 const AffiliatesPage = lazy(() => import("@/components/AffiliatesPage").then((m) => ({ default: m.AffiliatesPage })));
-const EmpresasPage = lazy(() => import("@/components/empresas/EmpresasPage").then((m) => ({ default: m.EmpresasPage })));
+const PublicLanding = lazy(() => import("@/components/PublicLanding").then((m) => ({ default: m.PublicLanding })));
 const EmpresasDemo = lazy(() => import("@/components/empresas/EmpresasDemo").then((m) => ({ default: m.EmpresasDemo })));
 const InstitutionsPage = lazy(() => import("@/components/InstitutionsPage").then((m) => ({ default: m.InstitutionsPage })));
 /** Public and reached from a link a student sent, like a shared report. */
@@ -110,11 +126,12 @@ export function App() {
       {/* Worst-case data for break-ui — a dev build only. */}
       {import.meta.env.DEV && <DevDataToggle />}
       <Routes>
-        {/* Both public entry points describe the same free practice platform. */}
-        <Route path="/" element={<PublicLanding />} />
-        <Route path="/entrevistas" element={<PublicLanding />} />
+        {/* Companies first; the people's home is the other tab. */}
+        <Route path="/" element={<Home />} />
+        <Route path="/personas" element={<Suspense fallback={null}><PublicLanding /></Suspense>} />
+        <Route path="/entrevistas" element={<Suspense fallback={null}><PublicLanding /></Suspense>} />
         <Route path="/afiliados" element={<Suspense fallback={null}><AffiliatesPage /></Suspense>} />
-        <Route path="/empresas" element={<Suspense fallback={null}><EmpresasPage /></Suspense>} />
+        <Route path="/empresas" element={<EmpresasMoved />} />
         <Route path="/empresas/terminos" element={<CompanyTerms />} />
         <Route path="/empresas/privacidad" element={<EmployeePrivacy />} />
         <Route path="/empresas/demo" element={<Suspense fallback={null}><EmpresasDemo /></Suspense>} />

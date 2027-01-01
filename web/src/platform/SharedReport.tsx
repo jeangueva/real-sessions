@@ -1,3 +1,4 @@
+import { HOMES } from "@/lib/homes";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Action, MonoLabel, FadeRise, Meter, Panel, PopIn, ScoreRing } from "@/design-system";
@@ -85,7 +86,7 @@ export function SharedReport() {
           {/* Not "wrong link". It may have been taken down on purpose, and
               the reader cannot tell the difference — nor should they. */}
           <p className="text-sm leading-relaxed text-cream-dim">{t("shared.goneBody")}</p>
-          <Link to="/">
+          <Link to={HOMES.people}>
             <Action>{t("shared.cta")}</Action>
           </Link>
         </Panel>
@@ -233,7 +234,7 @@ export function SharedReport() {
               <p className="text-sm text-cream-bright">{t("shared.ctaTitle")}</p>
               <p className="text-xs text-cream-faint">{t("shared.ctaBody")}</p>
             </div>
-            <Link to="/" className="shrink-0">
+            <Link to={HOMES.people} className="shrink-0">
               <Action>{t("shared.cta")}</Action>
             </Link>
           </Panel>
@@ -300,7 +301,7 @@ function SharedDefense({
               <p className="text-sm text-cream-bright">{tt("sharedCtaTitle")}</p>
               <p className="text-xs text-cream-faint">{tt("sharedCtaBody")}</p>
             </div>
-            <Link to="/" className="shrink-0">
+            <Link to={HOMES.people} className="shrink-0">
               <Action>{tt("sharedCta")}</Action>
             </Link>
           </Panel>
