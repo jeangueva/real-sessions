@@ -39,7 +39,7 @@ const jump = (href: string) => (event: { preventDefault(): void }) => {
 export function EmpresasPage() {
   useEffect(() => {
     document.title = "Mockio para call centers";
-    const meta = "Tus agentes ensayan por voz con clientes simulados y cada práctica se califica con tu propio guion. Para call centers.";
+    const meta = "Para equipos de cobranzas, ventas y reclamos: tus agentes practican por voz con clientes simulados y tú ves quién cumple el guion y qué le falta.";
     document.querySelector('meta[name="description"]')?.setAttribute("content", meta);
     document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
     document.querySelector('meta[property="og:description"]')?.setAttribute("content", meta);
@@ -76,9 +76,9 @@ export function EmpresasPage() {
         </header>
 
         <section className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-10 text-center sm:px-6">
-          <h1 className="text-balance text-4xl font-semibold tracking-[-0.03em] sm:text-6xl sm:leading-[1.02]">La llamada difícil se practica antes</h1>
+          <h1 className="text-balance text-4xl font-semibold tracking-[-0.03em] sm:text-6xl sm:leading-[1.02]">Entrena a tu call center sin practicar con clientes reales</h1>
           <p className="mt-4 max-w-xl text-balance text-base text-white/75 sm:text-lg">
-            Tus agentes ensayan por voz con clientes simulados. Cada práctica se califica con tu propio guion.
+            Para equipos de cobranzas, ventas y reclamos. Tus agentes practican por voz con clientes simulados y tú ves quién cumple el guion y qué le falta.
           </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
             <Link
