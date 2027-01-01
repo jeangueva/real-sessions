@@ -72,7 +72,7 @@ describe("the addresses", () => {
 
   it("open on companies, and give people their own page", async () => {
     const home = await visit("/");
-    expect(await screen.findByRole("heading", { level: 1, name: "La llamada difícil se practica antes" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Entrena a tu call center sin practicar con clientes reales" })).toBeInTheDocument();
     home.unmount();
     await visit("/personas");
     expect(await screen.findByRole("link", { name: "Create account" }, { timeout: 15000 })).toHaveAttribute("href", "/registro");
