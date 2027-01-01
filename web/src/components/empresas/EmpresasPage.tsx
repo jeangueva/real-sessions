@@ -1,46 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, Headphones, MessageSquareWarning, PhoneCall, PhoneOutgoing, X } from "lucide-react";
-import { Action, ContentColumn, FadeRise, Lede, ScreenFrame, SectionTitle } from "@/design-system";
-import { GuidedDemo } from "./GuidedDemo";
-import { LandingNav } from "../LandingNav";
-import { SiteFooter } from "../SiteFooter";
+import { ArrowRight } from "lucide-react";
+import { HeroVideo, Wordmark } from "@/design-system";
+import { AudienceTabs } from "../AudienceTabs";
 import { scrollToSection } from "@/lib/scroll-to-section";
-import { ApiError, sendB2bLead } from "@/lib/api";
+import { Customers } from "./Customers";
+import { GuidedDemo } from "./GuidedDemo";
+import { Pilot } from "./Pilot";
+import { Steps } from "./Steps";
 
 /**
  * Mockio for companies: the page a Lima call centre lands on.
  *
- * Spanish only, like the company screens, because the pilots are in Lima.
- * One promise up top (practise the hard call before a real customer), one
- * proof (the result quotes the agent's own words), the price as decided, and
- * a form that writes a lead and mails the team.
+ * The same house as the people's home (its footage, black ground, Mocki and
+ * amber), with the customers an agent will face as its first screen. Spanish
+ * only, like the company screens, because the pilots are in Lima.
  */
 
-const LINES = [
-  {
-    icon: PhoneCall,
-    name: "Cobranzas",
-    body: "El cliente que niega la deuda, el que promete pagar “la próxima semana” y el que amenaza con Indecopi. Tu agente valida, escucha y cierra un compromiso con fecha, sin amenazas.",
-  },
-  {
-    icon: PhoneOutgoing,
-    name: "Ventas por teléfono",
-    body: "La llamada en frío, la objeción de precio y el “lo voy a pensar”. Sin inventar descuentos ni hablar mal de la competencia.",
-  },
-  {
-    icon: MessageSquareWarning,
-    name: "Reclamos",
-    body: "El cobro que el cliente no reconoce y el que exige un supervisor a la tercera llamada. Con código de reclamo y plazo real.",
-  },
+const HERO_VIDEO = import.meta.env.VITE_HERO_VIDEO ?? "/hero-2.mp4";
+const STILL = "/hero-2.jpg";
+
+const NAV = [
+  ["Prueba una llamada", "#demo"],
+  ["Cómo funciona", "#como"],
+  ["Precio", "#precio"],
+] as const;
+
+const PROMISES = [
+  { title: "Sin audio guardado.", body: "El jefe ve la transcripción y el puntaje. Nadie escucha una grabación, porque no existe.", ground: "bg-[#8DBBF3]" },
+  { title: "Sin datos de tus clientes.", body: "Los clientes de la práctica son simulados. No necesitas subir ningún caso real.", ground: "bg-[#F4A98C]" },
+  { title: "Sin sorpresas.", body: "Cada agente sabe, antes de empezar, qué ve su jefe.", ground: "bg-[#8FD0A2]" },
 ];
 
-const STEPS = [
-  ["Pega tu guion", "O parte de una plantilla. Mockio arma los escenarios y la lista de control: qué debe decir el agente, qué no debe decir nunca y el tono."],
-  ["Comparte un link", "Tus agentes entran con su correo y un código de 6 dígitos, sin contraseña. Antes de empezar, se les avisa que su jefe verá sus prácticas."],
-  ["Practican desde el celular", "Llamadas de 3 a 6 minutos con un cliente simulado por voz, que interrumpe, se molesta y cambia de tema."],
-  ["Ves quién está listo", "Quién practicó, quién ya cumple el guion completo y qué paso falla más en tu equipo."],
-];
+const jump = (href: string) => (event: { preventDefault(): void }) => {
+  if (scrollToSection(href)) event.preventDefault();
+};
 
 export function EmpresasPage() {
   useEffect(() => {
@@ -51,288 +45,194 @@ export function EmpresasPage() {
     };
   }, []);
 
-  const jump = (href: string) => (event: { preventDefault(): void }) => {
-    if (scrollToSection(href)) event.preventDefault();
-  };
-
   return (
-    <main className="bg-surface-base">
-      <LandingNav
-        links={[
-          { label: "Cómo funciona", href: "#como" },
-          { label: "Precio", href: "#precio" },
-          { label: "Demo", href: "#demo" },
-        ]}
-        companies
-        signIn={{ label: "Iniciar sesión", to: "/empresas/ingresar" }}
-        cta={{ label: "Crear cuenta", to: "/empresas/registro" }}
-      />
+    <main className="overflow-x-clip bg-black text-white">
+      <div className="on-media relative isolate flex min-h-[100svh] flex-col overflow-hidden">
+        <HeroVideo bare focus="object-[50%_20%] md:object-[65%_15%]" src={HERO_VIDEO} poster={STILL} />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/60" />
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-black" />
 
-      <section>
-        <ContentColumn className="grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <FadeRise>
-            <p className="text-sm font-semibold uppercase tracking-wide text-accent-text">Para call centers</p>
-            <h1 className="mt-3 text-balance text-headline font-semibold text-cream-bright">
-              Tus agentes practican la llamada difícil antes de tenerla con un cliente real.
-            </h1>
-            <Lede className="mt-6 max-w-2xl">
-              Un cliente simulado por voz, desde el celular. Cada práctica se califica contra tu propio guion, con la frase exacta que dijo el agente.
-            </Lede>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <Link to="/empresas/registro" className="focus-ring rounded-full">
-                <Action withArrow tabIndex={-1} className="px-6 py-3 text-base">
-                  Crear la cuenta sin tarjeta
-                </Action>
-              </Link>
-              <a href="#contacto" onClick={jump("#contacto")} className="focus-ring inline-flex items-center rounded-full text-base font-semibold text-cream-bright underline underline-offset-4">
-                Pedir un piloto
+        <div className="relative z-10 border-b border-white/15 pt-[env(safe-area-inset-top,0px)]">
+          <AudienceTabs current="companies" media className="mx-auto max-w-6xl px-4 sm:px-6" />
+        </div>
+        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 pt-4 sm:px-6">
+          <Wordmark className="text-xl font-semibold text-white" />
+          <nav aria-label="Secciones" className="hidden gap-1 md:flex">
+            {NAV.map(([label, href]) => (
+              <a key={href} href={href} onClick={jump(href)} className="focus-ring rounded-full px-3 py-1.5 text-sm text-white/80 transition-colors hover:text-white">
+                {label}
               </a>
-              <a href="#demo" onClick={jump("#demo")} className="focus-ring group inline-flex items-center gap-1 rounded-full text-base font-semibold text-accent-text">
-                Probar una llamada
-                <ArrowRight aria-hidden className="h-4 w-4 transition-transform duration-200 ease-press group-hover:translate-x-0.5" />
-              </a>
-            </div>
-          </FadeRise>
-          <FadeRise delay={0.08}>
-            <ProofCard />
-          </FadeRise>
-        </ContentColumn>
-      </section>
-
-      <section className="border-y border-[color:var(--line)]">
-        <ContentColumn className="grid gap-8 py-14 md:grid-cols-3">
-          {LINES.map(({ icon: Icon, name, body }) => (
-            <FadeRise key={name}>
-              <Icon aria-hidden className="h-6 w-6 text-accent-text" />
-              <h2 className="mt-3 text-xl font-semibold text-cream-bright">{name}</h2>
-              <p className="mt-2 text-pretty text-base text-cream-dim">{body}</p>
-            </FadeRise>
-          ))}
-        </ContentColumn>
-      </section>
-
-      <section id="demo" className="scroll-mt-16 border-b border-[color:var(--line)] bg-surface-deep py-20 md:py-24">
-        <ContentColumn className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-20">
-          <FadeRise>
-            <SectionTitle>Prueba una llamada</SectionTitle>
-            <Lede className="mt-5 max-w-md">Elige qué responde el agente y mira cómo cambia su nota, su consejo y lo que practica después.</Lede>
-            <p className="mt-4 text-sm text-cream-dim">Ejemplo con personas y datos inventados.</p>
-          </FadeRise>
-          <FadeRise delay={0.08}>
-            <GuidedDemo />
-          </FadeRise>
-        </ContentColumn>
-      </section>
-
-      <section id="como" className="scroll-mt-16 py-20 md:py-24">
-        <ContentColumn>
-          <SectionTitle>Cómo funciona</SectionTitle>
-          <ol className="mt-10 grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map(([title, body], index) => (
-              <FadeRise key={title} delay={index * 0.04}>
-                <li>
-                  <span className="text-sm font-semibold tabular-nums text-accent-text">{index + 1}</span>
-                  <h3 className="mt-1 text-lg font-semibold text-cream-bright">{title}</h3>
-                  <p className="mt-2 text-pretty text-base text-cream-dim">{body}</p>
-                </li>
-              </FadeRise>
             ))}
-          </ol>
-        </ContentColumn>
+          </nav>
+          <div className="flex items-center gap-1">
+            <Link to="/empresas/ingresar" className="focus-ring whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm text-white/80 transition-colors hover:text-white">
+              Iniciar sesión
+            </Link>
+            {/* Below 360px the two do not fit beside the name; the hero has it. */}
+            <Link to="/empresas/registro" className="focus-ring hidden whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-black transition-opacity hover:opacity-85 min-[360px]:inline-flex">
+              Crear cuenta
+            </Link>
+          </div>
+        </header>
+
+        <section className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-10 text-center sm:px-6">
+          <h1 className="text-balance text-4xl font-semibold tracking-[-0.03em] sm:text-6xl sm:leading-[1.02]">La llamada difícil se practica antes</h1>
+          <p className="mt-4 max-w-xl text-balance text-base text-white/75 sm:text-lg">
+            Tus agentes ensayan por voz con clientes simulados. Cada práctica se califica con tu propio guion.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+            <Link
+              to="/empresas/registro"
+              className="focus-ring inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-base font-semibold text-accent-ink transition-transform duration-150 ease-press active:scale-[0.97]"
+            >
+              Crear la cuenta sin tarjeta
+            </Link>
+            <a href="#contacto" onClick={jump("#contacto")} className="focus-ring inline-flex min-h-12 items-center rounded-full px-2 text-base font-medium text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">
+              Pedir un piloto
+            </a>
+          </div>
+        </section>
+
+        <div className="relative z-10 pb-8">
+          <Customers />
+        </div>
+      </div>
+
+      <section id="demo" aria-labelledby="demo-heading" className="mx-auto w-full max-w-5xl scroll-mt-4 px-4 py-16 sm:px-6 sm:py-24">
+        <div className="mx-auto max-w-xl text-center">
+          <h2 id="demo-heading" className="text-balance text-3xl font-semibold leading-tight tracking-[-0.03em] sm:text-4xl">Contéstale tú a Rosa</h2>
+          <p className="mt-3 text-base text-white/75">Elige qué responde el agente y mira cómo cambian su nota y su consejo.</p>
+        </div>
+        {/* The page's one patch of daylight, as on the people's home. */}
+        <div className="-mx-4 mt-10 bg-gradient-to-b from-[#CFE3FB] via-[#F7F1E6] to-[#FBDD97] px-3 py-8 sm:mx-0 sm:rounded-[28px] sm:px-8 sm:py-14">
+          <div className="mx-auto max-w-2xl">
+            <GuidedDemo />
+          </div>
+        </div>
+        <p className="mt-4 text-center text-sm text-white/65">Ejemplo con personas y datos inventados.</p>
       </section>
 
-      <section className="bg-cream-bright text-surface-base">
-        <ContentColumn className="grid gap-10 py-20 md:grid-cols-2 md:py-24">
-          <FadeRise>
-            <h2 className="text-balance text-[clamp(2rem,4.5vw,3.5rem)] font-semibold leading-[1.04] tracking-[-0.04em]">
-              No guardamos el audio de tus llamadas.
-            </h2>
-          </FadeRise>
-          <FadeRise delay={0.08}>
-            <ul className="divide-y divide-surface-base/15 border-y border-surface-base/15">
-              {[
-                "El jefe ve la transcripción y el puntaje. Nadie escucha una grabación, porque no existe.",
-                "Los clientes de la práctica son simulados: no necesitas datos de tus clientes reales.",
-                "Cada agente sabe, antes de empezar, qué ve su jefe.",
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-4 py-5 text-lg font-semibold tracking-[-0.01em]">
-                  <Check aria-hidden className="mt-1 h-5 w-5 shrink-0" strokeWidth={2.5} />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </FadeRise>
-        </ContentColumn>
-      </section>
+      <div className="on-media">
+        <Steps />
 
-      <section id="precio" className="scroll-mt-16 py-20 md:py-24">
-        <ContentColumn className="grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-20">
-          <FadeRise>
-            <SectionTitle>Un precio, sin activación</SectionTitle>
-            <Lede className="mt-5 max-w-md">Solo pagas por los agentes que practicaron ese mes. El que no practicó, no se cobra.</Lede>
-          </FadeRise>
-          <FadeRise delay={0.08}>
-            <div className="rounded-3xl bg-surface-card p-6 shadow-[inset_0_0_0_1px_var(--line)] sm:p-8">
-              <p className="text-sm font-semibold text-cream-dim">Plan equipo</p>
-              <p className="mt-2 text-5xl font-semibold tracking-[-0.03em] text-cream-bright">
-                S/59 <span className="text-lg font-medium text-cream-dim">al mes + IGV</span>
-              </p>
-              <ul className="mt-6 flex flex-col gap-3 text-base text-cream-bright">
-                {[
-                  "Hasta 20 agentes activos",
-                  "S/2.50 + IGV por cada agente activo desde el 21",
-                  "60 minutos de práctica por agente al mes",
-                  "Plantillas de cobranzas, ventas y reclamos, y escenarios desde tu guion",
-                  "Panel del jefe completo",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-3">
-                    <Check aria-hidden className="mt-1 h-4 w-4 shrink-0 text-accent-text" strokeWidth={2.5} />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <a href="#contacto" onClick={jump("#contacto")} className="mt-8 inline-block">
-                <Action withArrow className="px-6 py-3 text-base">
-                  Pedir un piloto
-                </Action>
-              </a>
-            </div>
-          </FadeRise>
-        </ContentColumn>
-      </section>
+        <section aria-labelledby="promises-heading" className="py-16 sm:py-24">
+          <h2 id="promises-heading" className="mx-auto w-full max-w-5xl px-4 text-3xl font-semibold leading-tight tracking-[-0.03em] sm:px-6 sm:text-4xl">
+            <span className="text-white/55">Reglas claras</span> para tu equipo.
+          </h2>
+          <ul className="mt-10 grid gap-1.5 md:grid-cols-3">
+            {PROMISES.map(({ title, body, ground }) => (
+              <li key={title} className={`flex min-h-52 flex-col justify-between gap-10 p-6 text-accent-ink md:min-h-80 lg:p-8 ${ground}`}>
+                <h3 className="text-balance text-2xl font-semibold tracking-[-0.02em] lg:text-3xl">{title}</h3>
+                <p className="max-w-xs text-base leading-snug">{body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section id="contacto" className="scroll-mt-16 bg-surface-deep py-20 md:py-28">
-        <ContentColumn className="grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-20">
-          <FadeRise>
-            <SectionTitle>Pide un piloto</SectionTitle>
-            <Lede className="mt-5 max-w-md">Te escribimos en un día hábil para una llamada de 30 minutos. Dejamos tu primer escenario listo con tu guion.</Lede>
-          </FadeRise>
-          <FadeRise delay={0.08}>
-            <LeadForm />
-          </FadeRise>
-        </ContentColumn>
-      </section>
-
-      <SiteFooter />
+        <Pricing />
+        <Pilot />
+        <Footer />
+      </div>
     </main>
   );
 }
 
-/** The one thing to believe: the result quotes what the agent actually said. */
-function ProofCard() {
+const button = "focus-ring mt-auto inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition-transform duration-150 ease-press active:scale-[0.97]";
+
+function Pricing() {
   return (
-    <ScreenFrame className="p-5 sm:p-6">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 text-sm font-semibold text-cream-bright">
-          <Headphones aria-hidden className="h-4 w-4 text-accent-text" />
-          Promesa de pago · Ana Q.
-        </p>
-        <p className="text-3xl font-semibold tabular-nums text-cream-bright">67</p>
+    <section id="precio" aria-labelledby="precio-heading" className="mx-auto w-full max-w-5xl scroll-mt-4 px-4 py-16 sm:px-6 sm:py-24">
+      <div className="relative isolate -mx-4 grid gap-8 overflow-hidden bg-[#1C1C1E] px-4 py-10 sm:mx-0 sm:rounded-[28px] sm:p-8 lg:grid-cols-[0.8fr_2fr] lg:gap-6 lg:py-14">
+        <div aria-hidden className="absolute inset-y-0 right-0 -z-10 w-full lg:w-1/2">
+          <img src={STILL} alt="" loading="lazy" className="h-full w-full object-cover object-[60%_30%] opacity-70" />
+          <div className="absolute inset-0 bg-[#1C1C1E]/75 lg:bg-transparent" />
+        </div>
+        <div className="flex flex-col justify-between gap-6">
+          <h2 id="precio-heading" className="text-balance text-3xl font-semibold leading-tight tracking-[-0.03em]">Pagas por quien practica.</h2>
+          <p className="text-base font-medium leading-snug">
+            Sin costo de activación. <span className="block text-white/65">El agente que no practicó ese mes no se cobra.</span>
+          </p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Plan
+            className="bg-white"
+            name="Plan equipo"
+            price="S/59"
+            per="al mes + IGV"
+            points={["Hasta 20 agentes activos", "S/2.50 + IGV por cada agente activo desde el 21", "60 minutos de práctica por agente al mes", "Plantillas, escenarios desde tu guion y panel del jefe"]}
+          >
+            <Link to="/empresas/registro" className={button}>
+              Crear la cuenta <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </Plan>
+          <Plan
+            className="bg-accent"
+            name="Piloto"
+            price="S/199"
+            per="una vez + IGV"
+            points={["Hasta 30 agentes durante 30 días", "Tu primer escenario listo con tu guion", "Si sigues, se descuenta de tu primera cuenta mensual"]}
+          >
+            <a href="#contacto" onClick={jump("#contacto")} className={button}>
+              Pedir un piloto <ArrowRight className="h-4 w-4" aria-hidden />
+            </a>
+          </Plan>
+        </div>
       </div>
-      <ul className="mt-4 flex flex-col gap-3 text-sm">
-        <li className="flex gap-3">
-          <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-grow-text" />
-          <div>
-            <p className="text-cream-bright">Valida la identidad del titular</p>
-            <p className="mt-0.5 text-cream-dim">Dijo: “me da los últimos cuatro dígitos de su DNI”</p>
-          </div>
-        </li>
-        <li className="flex gap-3">
-          <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-grow-text" />
-          <div>
-            <p className="text-cream-bright">Informa el monto y los días de atraso</p>
-            <p className="mt-0.5 text-cream-dim">Dijo: “760 soles en total, con 38 días de atraso”</p>
-          </div>
-        </li>
-        <li className="flex gap-3">
-          <X aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-step-text" />
-          <p className="text-cream-bright">Repite el compromiso y pide confirmación</p>
-        </li>
-      </ul>
-      <p className="mt-4 rounded-xl bg-surface-lift px-3 py-2 text-xs text-cream-dim">162 palabras por minuto: buen ritmo para una llamada.</p>
-    </ScreenFrame>
+    </section>
   );
 }
 
-function LeadForm() {
-  const [values, setValues] = useState({ name: "", role: "", email: "", institution: "", country: "Perú", students: "", line: "cobranzas", message: "" });
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const field = "field-control text-base text-cream-bright placeholder:text-cream-faint";
-  const label = "flex min-w-0 flex-col gap-1.5 text-sm font-semibold text-cream-dim";
-  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => setValues((current) => ({ ...current, [key]: event.target.value }));
-
-  if (state === "sent") {
-    return (
-      <p role="status" className="flex items-center gap-3 rounded-2xl bg-grow-soft px-5 py-4 text-base font-semibold text-grow-text">
-        <Check aria-hidden className="h-5 w-5" strokeWidth={2.5} />
-        Listo. Te escribimos en un día hábil.
-      </p>
-    );
-  }
-
+function Plan({ name, price, per, points, className, children }: { name: string; price: string; per: string; points: string[]; className: string; children: ReactNode }) {
   return (
-    <form
-      className="grid gap-4 sm:grid-cols-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setState("sending");
-        setError(null);
-        sendB2bLead({ ...values, kind: "company" })
-          .then(() => setState("sent"))
-          .catch((caught) => {
-            setError(caught instanceof ApiError && caught.status === 400 ? caught.message : "No se pudo enviar. Escríbenos a hello@getmockio.com.");
-            setState("idle");
-          });
-      }}
-    >
-      <label className={label}>
-        Tu nombre
-        <input required value={values.name} onChange={set("name")} maxLength={120} autoComplete="name" className={field} />
-      </label>
-      <label className={label}>
-        Tu cargo
-        <input value={values.role} onChange={set("role")} maxLength={120} autoComplete="organization-title" placeholder="Jefa de operaciones" className={field} />
-      </label>
-      <label className={label}>
-        Correo de trabajo
-        <input required type="email" value={values.email} onChange={set("email")} maxLength={200} autoComplete="email" className={field} />
-      </label>
-      <label className={label}>
-        Empresa
-        <input required value={values.institution} onChange={set("institution")} maxLength={160} autoComplete="organization" className={field} />
-      </label>
-      <label className={label}>
-        Línea principal
-        <select value={values.line} onChange={set("line")} className={field}>
-          <option value="cobranzas">Cobranzas</option>
-          <option value="ventas">Ventas por teléfono</option>
-          <option value="reclamos">Reclamos</option>
-          <option value="otra">Otra</option>
-        </select>
-      </label>
-      <label className={label}>
-        Cuántos agentes
-        <input type="number" min={1} inputMode="numeric" value={values.students} onChange={set("students")} className={field} />
-      </label>
-      <label className={`${label} sm:col-span-2`}>
-        Algo más (opcional)
-        <textarea value={values.message} onChange={set("message")} rows={3} maxLength={2000} className={`${field} resize-y`} />
-      </label>
-      {error && (
-        <p role="alert" className="rounded-xl bg-step-soft px-3 py-2 text-sm text-step-text sm:col-span-2">
-          {error}
-        </p>
-      )}
-      <div className="sm:col-span-2">
-        <Action type="submit" withArrow disabled={state === "sending"} className="px-6 py-3 text-base">
-          Pedir un piloto
-        </Action>
-        <p className="mt-3 text-xs text-cream-dim">
-          Lee los <Link to="/empresas/terminos" className="underline underline-offset-2">términos para empresas</Link> y el{" "}
-          <Link to="/empresas/privacidad" className="underline underline-offset-2">aviso de privacidad para empleados</Link>.
-        </p>
+    <article className={`flex flex-col rounded-[20px] p-6 text-accent-ink ${className}`}>
+      <h3 className="text-base font-semibold">{name}</h3>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <span className="text-5xl font-semibold tracking-[-0.04em]">{price}</span>
+        <span className="text-sm">{per}</span>
+      </p>
+      <ul className="mb-8 mt-6 divide-y divide-accent-ink/20 border-y border-accent-ink/20 text-sm font-medium">
+        {points.map((point) => (
+          <li key={point} className="py-3">{point}</li>
+        ))}
+      </ul>
+      {children}
+    </article>
+  );
+}
+
+const FOOTER = [
+  { title: "Mockio para empresas", links: [["Ver el panel del jefe", "/empresas/demo"], ["Crear la cuenta", "/empresas/registro"], ["Entrar a tu empresa", "/empresas/ingresar"]] },
+  { title: "Legal", links: [["Términos para empresas", "/empresas/terminos"], ["Privacidad para empleados", "/empresas/privacidad"]] },
+] as const;
+
+/** Few links, set large enough to be the footer rather than its small print. */
+function Footer() {
+  return (
+    <footer className="mx-auto w-full max-w-6xl px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-16 sm:px-6">
+      <div className="flex flex-col gap-12 md:flex-row md:gap-20">
+        {FOOTER.map(({ title, links }) => (
+          <nav key={title} aria-label={title}>
+            <p className="flex items-center gap-2 text-sm text-white/65">
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
+              {title}
+            </p>
+            <ul className="mt-3">
+              {links.map(([label, to]) => (
+                <li key={to}>
+                  <Link to={to} className="focus-ring inline-block rounded py-1 text-xl font-medium tracking-[-0.01em] transition-colors hover:text-accent-text">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+        <Wordmark className="text-3xl font-semibold text-white md:ml-auto md:self-start" />
       </div>
-    </form>
+      <div className="mt-14 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 pt-5 text-sm text-white/65">
+        <a href="mailto:hello@getmockio.com" className="focus-ring rounded py-1 hover:text-white">hello@getmockio.com</a>
+        <p>© {new Date().getFullYear()} Mockio</p>
+      </div>
+    </footer>
   );
 }

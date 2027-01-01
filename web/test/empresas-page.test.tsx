@@ -40,6 +40,21 @@ describe("/empresas", () => {
   });
 });
 
+describe("the customers and the footer on /empresas", () => {
+  it("lets the visitor hear another customer, and keeps the legal pages in reach", () => {
+    at("/empresas");
+    const row = within(screen.getByRole("list", { name: "Clientes simulados" }));
+    expect(row.getByRole("button", { name: /Rosa/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(row.getByRole("button", { name: /Luis/ }));
+    expect(row.getByRole("button", { name: /Rosa/ })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(/Los voy a denunciar/)).toBeInTheDocument();
+
+    const footer = within(screen.getByRole("contentinfo"));
+    expect(footer.getByRole("link", { name: "Términos para empresas" })).toHaveAttribute("href", "/empresas/terminos");
+    expect(footer.getByRole("link", { name: "Privacidad para empleados" })).toHaveAttribute("href", "/empresas/privacidad");
+  });
+});
+
 describe("the guided call on /empresas", () => {
   function walk(reply: RegExp) {
     at("/empresas");
